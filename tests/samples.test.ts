@@ -10,7 +10,10 @@ it.each(SAMPLES)("the $id sample is the recipe the eval scores", ({ id, text }) 
 
 it("the checker catches every planted mistake", () => {
   const source = SAMPLES.find((sample) => sample.id === PLANTED_SAMPLE_ID)!.text;
-  const caught = PLANTED_ANSWER.ingredients.map((item) => [item.name, checkIngredient(source, item).map((p) => p.rule)]);
+  const caught = PLANTED_ANSWER.ingredients.map((item) => [
+    item.name,
+    checkIngredient(source, item).map((p) => p.rule),
+  ]);
   expect(Object.fromEntries(caught)).toEqual({
     spaghetti: ["unit_matches"],
     garlic: ["amount_in_quote"],

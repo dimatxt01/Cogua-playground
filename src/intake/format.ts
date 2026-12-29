@@ -2,7 +2,15 @@ import { quantitiesIn } from "@/reader/quantities";
 import { toUnit, type Unit, unitLabel } from "@/reader/units";
 
 const FRACTIONS: [number, string][] = [
-  [1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [3 / 8, "⅜"], [1 / 2, "½"], [5 / 8, "⅝"], [2 / 3, "⅔"], [3 / 4, "¾"], [7 / 8, "⅞"],
+  [1 / 8, "⅛"],
+  [1 / 4, "¼"],
+  [1 / 3, "⅓"],
+  [3 / 8, "⅜"],
+  [1 / 2, "½"],
+  [5 / 8, "⅝"],
+  [2 / 3, "⅔"],
+  [3 / 4, "¾"],
+  [7 / 8, "⅞"],
 ];
 
 export function formatAmount(value: number): string {
@@ -13,7 +21,13 @@ export function formatAmount(value: number): string {
   return fraction ? `${whole || ""}${fraction}` : String(Number(value.toFixed(2)));
 }
 
-export function formatMeasure({ amount, unit }: { amount: number | null; unit: string | null }): string {
+export function formatMeasure({
+  amount,
+  unit,
+}: {
+  amount: number | null;
+  unit: string | null;
+}): string {
   if (amount === null) return "";
   return unit ? `${formatAmount(amount)} ${unitLabel(unit, amount)}` : formatAmount(amount);
 }
@@ -24,7 +38,8 @@ export function parseAmount(text: string): number | null | undefined {
   if (typed === "") return null;
   const [found, ...others] = quantitiesIn(typed);
   // Read all of it or none of it, so "2 or 3" is never quietly saved as 2.
-  const isWhole = found && others.length === 0 && !found.unit && found.start === 0 && found.end === typed.length;
+  const isWhole =
+    found && others.length === 0 && !found.unit && found.start === 0 && found.end === typed.length;
   return isWhole && found.value > 0 ? found.value : undefined;
 }
 
@@ -42,10 +57,12 @@ export function stepAmount(amount: number | null, unit: string | null, by: 1 | -
   if (amount === null && by < 0) return null;
   const from = amount ?? 0;
   const size = stepSize(unit === null ? null : toUnit(unit), from + by * 1e-6);
-  const next = (by > 0 ? Math.floor((from + 1e-6) / size) + 1 : Math.ceil((from - 1e-6) / size) - 1) * size;
+  const next =
+    (by > 0 ? Math.floor((from + 1e-6) / size) + 1 : Math.ceil((from - 1e-6) / size) - 1) * size;
   return next > 0 ? next : amount;
 }
 
-export const formatServings = ({ min, max }: { min: number; max: number }) => (min === max ? `${min}` : `${min}–${max}`);
+export const formatServings = ({ min, max }: { min: number; max: number }) =>
+  min === max ? `${min}` : `${min}–${max}`;
 
 export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

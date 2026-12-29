@@ -11,7 +11,8 @@ export const maxDuration = 60;
 
 const Body = z.object({ text: z.string(), planted: z.boolean().optional() });
 
-const refuse = (code: ReadErrorCode, status: number) => Response.json({ type: "error", code } satisfies ReadEvent, { status });
+const refuse = (code: ReadErrorCode, status: number) =>
+  Response.json({ type: "error", code } satisfies ReadEvent, { status });
 
 export async function POST(request: Request): Promise<Response> {
   const body = Body.safeParse(await request.json().catch(() => null));
@@ -21,14 +22,20 @@ export async function POST(request: Request): Promise<Response> {
 
   const ownKey = request.headers.get(KEY_HEADER)?.trim();
   // People on their own key spend their own money, so only the shared key is limited.
-  if (!ownKey && !allowRead(request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local")) return refuse("busy", 429);
+  if (
+    !ownKey &&
+    !allowRead(request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local")
+  )
+    return refuse("busy", 429);
 
-  const planted = body.data?.planted && text === SAMPLES.find((sample) => sample.id === PLANTED_SAMPLE_ID)?.text;
+  const planted =
+    body.data?.planted && text === SAMPLES.find((sample) => sample.id === PLANTED_SAMPLE_ID)?.text;
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (event: ReadEvent) => {
-        if (!request.signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        if (!request.signal.aborted)
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
         const result = await readRecipe(text, {
@@ -44,12 +51,22 @@ export async function POST(request: Request): Promise<Response> {
         const attempts = error instanceof ReadError ? error.attempts : [];
         const costUsd = attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0);
         const event = request.signal.aborted ? "recipe_read_cancelled" : "recipe_read_failed";
-        console.error(JSON.stringify({ event, code, detail: error instanceof Error ? error.message : "unknown", costUsd, attempts }));
+        console.error(
+          JSON.stringify({
+            event,
+            code,
+            detail: error instanceof Error ? error.message : "unknown",
+            costUsd,
+            attempts,
+          }),
+        );
         send({ type: "error", code });
       } finally {
         if (!request.signal.aborted) controller.close();
       }
     },
   });
-  return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
+  return new Response(stream, {
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" },
+  });
 }

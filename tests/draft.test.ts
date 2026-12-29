@@ -5,8 +5,10 @@ import type { ReadResult } from "@/reader/run";
 import saved from "@/samples/saved.json";
 import { SAMPLES } from "@/samples/recipes";
 
-const draftOf = (id: keyof typeof saved) => d.fromResult(SAMPLES.find((s) => s.id === id)!.text, saved[id] as unknown as ReadResult);
-const asked = (draft: d.Draft) => d.questionsFor(draft).map((q) => ("item" in q ? `${q.kind}: ${q.item.name}` : q.kind));
+const draftOf = (id: keyof typeof saved) =>
+  d.fromResult(SAMPLES.find((s) => s.id === id)!.text, saved[id] as unknown as ReadResult);
+const asked = (draft: d.Draft) =>
+  d.questionsFor(draft).map((q) => ("item" in q ? `${q.kind}: ${q.item.name}` : q.kind));
 
 describe("what the intake asks", () => {
   it("chili: only the chili powder choice, because servings are written down", () => {
@@ -28,14 +30,26 @@ describe("one tap answers", () => {
 
   it("keeps a vague amount in the writer's own word", () => {
     const next = d.keepAsWritten(pasta, id("parmesan"));
-    expect(next.items.find((item) => item.name === "parmesan")).toMatchObject({ amount: null, note: "lots", ask: null });
+    expect(next.items.find((item) => item.name === "parmesan")).toMatchObject({
+      amount: null,
+      note: "lots",
+      ask: null,
+    });
     expect(asked(next)).not.toContain("amount: parmesan");
   });
   it("swaps in the alternative and can swap back", () => {
     const swapped = d.choose(pasta, id("garlic"), "alternative");
-    expect(swapped.items.find((item) => item.id === id("garlic"))).toMatchObject({ name: "jarred garlic", amount: 1.5, unit: "tsp" });
+    expect(swapped.items.find((item) => item.id === id("garlic"))).toMatchObject({
+      name: "jarred garlic",
+      amount: 1.5,
+      unit: "tsp",
+    });
     const back = d.choose(swapped, id("garlic"), "alternative");
-    expect(back.items.find((item) => item.id === id("garlic"))).toMatchObject({ name: "garlic", amount: 3, unit: "clove" });
+    expect(back.items.find((item) => item.id === id("garlic"))).toMatchObject({
+      name: "garlic",
+      amount: 3,
+      unit: "clove",
+    });
   });
   it("lets the person skip servings", () => {
     expect(asked(d.setServings(pasta, null))).not.toContain("servings");
@@ -56,18 +70,40 @@ describe("one tap answers", () => {
 
 describe("why something is flagged", () => {
   const source = "3 cloves garlic or 1 1/2 tsp jarred, 1/4 cup olive oil";
-  const garlic = { name: "garlic", amount: 3, unit: "clove", note: null, alternative: null, quote: "3 cloves garlic or 1 1/2 tsp jarred" };
+  const garlic = {
+    name: "garlic",
+    amount: 3,
+    unit: "clove",
+    note: null,
+    alternative: null,
+    quote: "3 cloves garlic or 1 1/2 tsp jarred",
+  };
   const read = (row: object, why: string) =>
-    d.fromResult(source, { ...(saved["3-pasta"] as unknown as ReadResult), ingredients: [{ ...garlic, id: "g", state: "needs_look", why, ...row }] } as ReadResult);
+    d.fromResult(source, {
+      ...(saved["3-pasta"] as unknown as ReadResult),
+      ingredients: [{ ...garlic, id: "g", state: "needs_look", why, ...row }],
+    } as ReadResult);
   const first = (draft: d.Draft) => draft.items[0]!;
 
   it("keeps the rule that failed, so the person can be told", () => {
-    expect(first(read({ amount: 4 }, "amount_in_quote"))).toMatchObject({ ask: "confirm", doubt: { rule: "amount_in_quote", about: "item" } });
+    expect(first(read({ amount: 4 }, "amount_in_quote"))).toMatchObject({
+      ask: "confirm",
+      doubt: { rule: "amount_in_quote", about: "item" },
+    });
   });
   it("blames the second option when only that is wrong", () => {
-    const wrong = read({ alternative: { name: "jarred garlic", amount: 2, unit: "tsp" } }, "amount_in_quote");
+    const wrong = read(
+      { alternative: { name: "jarred garlic", amount: 2, unit: "tsp" } },
+      "amount_in_quote",
+    );
     expect(first(wrong).doubt).toEqual({ rule: "amount_in_quote", about: "alternative" });
-    expect(first(d.dropAlternative(wrong, "g"))).toMatchObject({ amount: 3, unit: "clove", alternative: null, ask: null, choiceOpen: false });
+    expect(first(d.dropAlternative(wrong, "g"))).toMatchObject({
+      amount: 3,
+      unit: "clove",
+      alternative: null,
+      ask: null,
+      choiceOpen: false,
+    });
   });
   it("never shows words as a quote when the recipe does not have them", () => {
     expect(first(read({ quote: "4 cloves of garlic" }, "quote_in_recipe")).quote).toBeNull();
@@ -80,9 +116,18 @@ describe("why something is flagged", () => {
 
 describe("nudging an amount up and down", () => {
   it.each([
-    [0.25, "cup", 1, 0.5], [1 / 3, "cup", 1, 0.5], [1 / 3, "cup", -1, 0.25], [1.5, "tsp", 1, 2], [1, "tsp", -1, 0.75],
-    [3, "clove", -1, 2], [0.5, null, 1, 1], [200, "g", 1, 225], [100, "g", -1, 95], [5, "ml", -1, 4],
-    [null, null, 1, 1], [null, "cup", 1, 0.25],
+    [0.25, "cup", 1, 0.5],
+    [1 / 3, "cup", 1, 0.5],
+    [1 / 3, "cup", -1, 0.25],
+    [1.5, "tsp", 1, 2],
+    [1, "tsp", -1, 0.75],
+    [3, "clove", -1, 2],
+    [0.5, null, 1, 1],
+    [200, "g", 1, 225],
+    [100, "g", -1, 95],
+    [5, "ml", -1, 4],
+    [null, null, 1, 1],
+    [null, "cup", 1, 0.25],
   ] as const)("%s %s by %i gives %s", (amount, unit, by, next) => {
     expect(stepAmount(amount, unit, by)).toBeCloseTo(next);
   });
@@ -94,10 +139,23 @@ describe("nudging an amount up and down", () => {
 });
 
 describe("amounts", () => {
-  it.each([[1.5, "1½"], [0.25, "¼"], [200, "200"], [0.333, "⅓"], [2.4, "2.4"]])("shows %d as %s", (value, text) => {
+  it.each([
+    [1.5, "1½"],
+    [0.25, "¼"],
+    [200, "200"],
+    [0.333, "⅓"],
+    [2.4, "2.4"],
+  ])("shows %d as %s", (value, text) => {
     expect(formatAmount(value)).toBe(text);
   });
-  it.each([["1 1/2", 1.5], ["½", 0.5], ["2", 2], ["", null], ["lots", undefined], ["0", undefined]])("reads %j as %s", (text, value) => {
+  it.each([
+    ["1 1/2", 1.5],
+    ["½", 0.5],
+    ["2", 2],
+    ["", null],
+    ["lots", undefined],
+    ["0", undefined],
+  ])("reads %j as %s", (text, value) => {
     expect(parseAmount(text)).toBe(value);
   });
   it("uses plurals where people do", () => {

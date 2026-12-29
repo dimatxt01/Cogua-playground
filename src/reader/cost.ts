@@ -11,7 +11,10 @@ export const knownModels = Object.keys(PRICES);
 
 export function costOf(model: string, usage: Usage): number {
   const price = PRICES[model];
-  if (!price) throw new Error(`No price for "${model}". Add it to src/reader/cost.ts so the cost stays honest.`);
+  if (!price)
+    throw new Error(
+      `No price for "${model}". Add it to src/reader/cost.ts so the cost stays honest.`,
+    );
   return (usage.inputTokens * price.input + usage.outputTokens * price.output) / 1_000_000;
 }
 

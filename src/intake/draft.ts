@@ -46,9 +46,18 @@ export function fromResult(source: string, result: ReadResult): Draft {
       const { id, name, amount, unit, note, alternative, why } = row;
       const ask = row.state === "ok" ? null : why === "amount_is_vague" ? "amount" : "confirm";
       // With the second option taken away nothing fails, so that option is the doubtful part.
-      const about = alternative && checkIngredient(source, { ...row, alternative: null }).length === 0 ? "alternative" : "item";
+      const about =
+        alternative && checkIngredient(source, { ...row, alternative: null }).length === 0
+          ? "alternative"
+          : "item";
       return {
-        id, name, amount, unit, note, alternative, ask,
+        id,
+        name,
+        amount,
+        unit,
+        note,
+        alternative,
+        ask,
         quote: findQuote(source, row.quote) ? row.quote : null,
         doubt: ask === "confirm" ? { rule: why as Rule, about } : null,
         choiceOpen: alternative !== null,
@@ -61,20 +70,37 @@ export function fromResult(source: string, result: ReadResult): Draft {
 }
 
 export const blankDraft = (source: string): Draft => ({
-  source, title: "", servings: null, servingsAnswered: false, makes: null, items: [], missed: [], leftOut: [], run: null,
+  source,
+  title: "",
+  servings: null,
+  servingsAnswered: false,
+  makes: null,
+  items: [],
+  missed: [],
+  leftOut: [],
+  run: null,
 });
 
 /** Flagged things first, then what the recipe never said, then choices. Nothing else is asked. */
 export function questionsFor(draft: Draft): Question[] {
   return [
-    ...draft.items.flatMap((item) => (item.ask ? [{ kind: item.ask, id: `ask-${item.id}`, item }] : [])),
+    ...draft.items.flatMap((item) =>
+      item.ask ? [{ kind: item.ask, id: `ask-${item.id}`, item }] : [],
+    ),
     ...draft.missed.map(({ id, quote }) => ({ kind: "missed" as const, id, quote })),
-    ...(draft.servingsAnswered ? [] : [{ kind: "servings" as const, id: "servings", makes: draft.makes }]),
-    ...draft.items.flatMap((item) => (item.choiceOpen && !item.ask ? [{ kind: "choice" as const, id: `choice-${item.id}`, item }] : [])),
+    ...(draft.servingsAnswered
+      ? []
+      : [{ kind: "servings" as const, id: "servings", makes: draft.makes }]),
+    ...draft.items.flatMap((item) =>
+      item.choiceOpen && !item.ask
+        ? [{ kind: "choice" as const, id: `choice-${item.id}`, item }]
+        : [],
+    ),
   ];
 }
 
-export const settledItems = (draft: Draft) => draft.items.filter((item) => !item.ask && !item.choiceOpen);
+export const settledItems = (draft: Draft) =>
+  draft.items.filter((item) => !item.ask && !item.choiceOpen);
 
 const patch = (draft: Draft, id: string, change: (item: Item) => Item): Draft => ({
   ...draft,
@@ -85,11 +111,19 @@ const patch = (draft: Draft, id: string, change: (item: Item) => Item): Draft =>
 export function vagueWord(item: Item): string | null {
   if (item.note) return item.note;
   const name = new Set(item.name.toLowerCase().split(/\s+/));
-  const rest = (item.quote ?? "").split(/[^\p{L}'-]+/u).filter((word) => word && !name.has(word.toLowerCase()));
+  const rest = (item.quote ?? "")
+    .split(/[^\p{L}'-]+/u)
+    .filter((word) => word && !name.has(word.toLowerCase()));
   return rest.join(" ") || null;
 }
 
-export const keepAsWritten = (draft: Draft, id: string) => patch(draft, id, (item) => ({ ...item, note: item.ask === "amount" ? vagueWord(item) : item.note, ask: null, doubt: null }));
+export const keepAsWritten = (draft: Draft, id: string) =>
+  patch(draft, id, (item) => ({
+    ...item,
+    note: item.ask === "amount" ? vagueWord(item) : item.note,
+    ask: null,
+    doubt: null,
+  }));
 
 export const choose = (draft: Draft, id: string, pick: "original" | "alternative") =>
   patch(draft, id, (item) => {
@@ -98,31 +132,73 @@ export const choose = (draft: Draft, id: string, pick: "original" | "alternative
     return { ...item, ...item.alternative, alternative: { name, amount, unit }, choiceOpen: false };
   });
 
-export const dropAlternative = (draft: Draft, id: string) => patch(draft, id, (item) => ({ ...item, alternative: null, ask: null, doubt: null, choiceOpen: false }));
+export const dropAlternative = (draft: Draft, id: string) =>
+  patch(draft, id, (item) => ({
+    ...item,
+    alternative: null,
+    ask: null,
+    doubt: null,
+    choiceOpen: false,
+  }));
 
-export const setServings = (draft: Draft, servings: ServingRange | null): Draft => ({ ...draft, servings, servingsAnswered: true });
-
-export const editItem = (draft: Draft, id: string, change: Pick<Item, "name" | "amount" | "unit" | "note">) =>
-  patch(draft, id, (item) => ({ ...item, ...change, ask: null, doubt: null }));
-
-export const removeItem = (draft: Draft, id: string): Draft => ({ ...draft, items: draft.items.filter((item) => item.id !== id) });
-
-const newItem = (fields: Partial<Item>): Item => ({
-  id: crypto.randomUUID(), name: "", amount: null, unit: null, note: null, alternative: null, quote: null, ask: null, doubt: null, choiceOpen: false, ...fields,
+export const setServings = (draft: Draft, servings: ServingRange | null): Draft => ({
+  ...draft,
+  servings,
+  servingsAnswered: true,
 });
 
-export const addItem = (draft: Draft, fields: Pick<Item, "name" | "amount" | "unit" | "note">): Draft => ({
+export const editItem = (
+  draft: Draft,
+  id: string,
+  change: Pick<Item, "name" | "amount" | "unit" | "note">,
+) => patch(draft, id, (item) => ({ ...item, ...change, ask: null, doubt: null }));
+
+export const removeItem = (draft: Draft, id: string): Draft => ({
+  ...draft,
+  items: draft.items.filter((item) => item.id !== id),
+});
+
+const newItem = (fields: Partial<Item>): Item => ({
+  id: crypto.randomUUID(),
+  name: "",
+  amount: null,
+  unit: null,
+  note: null,
+  alternative: null,
+  quote: null,
+  ask: null,
+  doubt: null,
+  choiceOpen: false,
+  ...fields,
+});
+
+export const addItem = (
+  draft: Draft,
+  fields: Pick<Item, "name" | "amount" | "unit" | "note">,
+): Draft => ({
   ...draft,
   items: [...draft.items, newItem(fields)],
 });
 
-export const skipMissed = (draft: Draft, id: string): Draft => ({ ...draft, missed: draft.missed.filter((entry) => entry.id !== id) });
+export const skipMissed = (draft: Draft, id: string): Draft => ({
+  ...draft,
+  missed: draft.missed.filter((entry) => entry.id !== id),
+});
 
 export function addMissed(draft: Draft, id: string): Draft {
   const entry = draft.missed.find((candidate) => candidate.id === id);
   if (!entry) return draft;
   const first = quantitiesIn(entry.quote)[0];
-  const name = entry.quote.slice(first?.end ?? 0).replace(/^\s*(?:of\s+)?/i, "").trim() || entry.quote;
-  const item = newItem({ name, amount: first?.value ?? null, unit: first?.unit ?? null, quote: entry.quote });
+  const name =
+    entry.quote
+      .slice(first?.end ?? 0)
+      .replace(/^\s*(?:of\s+)?/i, "")
+      .trim() || entry.quote;
+  const item = newItem({
+    name,
+    amount: first?.value ?? null,
+    unit: first?.unit ?? null,
+    quote: entry.quote,
+  });
   return skipMissed({ ...draft, items: [...draft.items, item] }, id);
 }

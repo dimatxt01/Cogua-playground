@@ -2,12 +2,25 @@ import type { ReadErrorCode } from "@/reader/errors";
 import type { Progress, ReadResult } from "@/reader/run";
 import { KEY_HEADER, type ReadEvent } from "./protocol";
 
-export type ReadOutcome = { ok: true; result: ReadResult } | { ok: false; code: ReadErrorCode | "offline" };
+export type ReadOutcome =
+  { ok: true; result: ReadResult } | { ok: false; code: ReadErrorCode | "offline" };
 
-type Options = { text: string; planted: boolean; ownKey: string | null; signal: AbortSignal; onProgress: (progress: Progress) => void };
+type Options = {
+  text: string;
+  planted: boolean;
+  ownKey: string | null;
+  signal: AbortSignal;
+  onProgress: (progress: Progress) => void;
+};
 
 /** Calls the reader and reports real progress as it streams in. Throws only when cancelled. */
-export async function readRecipeText({ text, planted, ownKey, signal, onProgress }: Options): Promise<ReadOutcome> {
+export async function readRecipeText({
+  text,
+  planted,
+  ownKey,
+  signal,
+  onProgress,
+}: Options): Promise<ReadOutcome> {
   try {
     const response = await fetch("/api/read", {
       method: "POST",

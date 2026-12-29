@@ -12,10 +12,22 @@ const API_URL = "https://api.anthropic.com";
 
 function toReadError(error: unknown): unknown {
   if (error instanceof Anthropic.APIUserAbortError) return error;
-  if (error instanceof Anthropic.EnforcedSpendLimitReachedError || error instanceof Anthropic.PaymentRequiredError) return new ReadError("limit");
-  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return new ReadError("bad_key");
+  if (
+    error instanceof Anthropic.EnforcedSpendLimitReachedError ||
+    error instanceof Anthropic.PaymentRequiredError
+  )
+    return new ReadError("limit");
+  if (
+    error instanceof Anthropic.AuthenticationError ||
+    error instanceof Anthropic.PermissionDeniedError
+  )
+    return new ReadError("bad_key");
   if (error instanceof Anthropic.RateLimitError) return new ReadError("busy");
-  if (error instanceof Anthropic.APIError) return new ReadError("down", `Anthropic API: ${error.status ?? "no response"} ${error.type ?? ""}`);
+  if (error instanceof Anthropic.APIError)
+    return new ReadError(
+      "down",
+      `Anthropic API: ${error.status ?? "no response"} ${error.type ?? ""}`,
+    );
   return error;
 }
 
@@ -46,7 +58,10 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
     const text = response.content.findLast((block) => block.type === "text")?.text;
     return {
       data: response.stop_reason === "end_turn" && text ? parseJson(text) : null,
-      usage: { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens },
+      usage: {
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+      },
       stopReason: response.stop_reason ?? "unknown",
       ms: Math.round(performance.now() - started),
     };

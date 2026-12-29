@@ -43,9 +43,23 @@ export function toUnit(text: string): Unit | null {
 }
 
 const PLURALS: Partial<Record<Unit, string>> = {
-  cup: "cups", pint: "pints", quart: "quarts", can: "cans", jar: "jars", box: "boxes", packet: "packets",
-  bunch: "bunches", clove: "cloves", slice: "slices", stick: "sticks", sprig: "sprigs", stalk: "stalks",
-  head: "heads", handful: "handfuls", pinch: "pinches", dash: "dashes",
+  cup: "cups",
+  pint: "pints",
+  quart: "quarts",
+  can: "cans",
+  jar: "jars",
+  box: "boxes",
+  packet: "packets",
+  bunch: "bunches",
+  clove: "cloves",
+  slice: "slices",
+  stick: "sticks",
+  sprig: "sprigs",
+  stalk: "stalks",
+  head: "heads",
+  handful: "handfuls",
+  pinch: "pinches",
+  dash: "dashes",
 };
 
 export function unitLabel(unit: string, amount: number | null): string {

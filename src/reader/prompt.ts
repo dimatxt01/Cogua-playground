@@ -31,7 +31,11 @@ export type Numbered = { problem: number; answer: unknown; errors: string[] };
 export function retryMessage(recipe: string, problems: Numbered[]): string {
   const list = problems
     .map(({ problem, answer, errors }) =>
-      [`Problem ${problem}`, answer ? `Your answer: ${JSON.stringify(answer)}` : null, ...errors.map((error) => `Error: ${error}`)]
+      [
+        `Problem ${problem}`,
+        answer ? `Your answer: ${JSON.stringify(answer)}` : null,
+        ...errors.map((error) => `Error: ${error}`),
+      ]
         .filter(Boolean)
         .join("\n"),
     )
@@ -47,4 +51,7 @@ ${list}`;
 }
 
 /** Changes whenever the prompt does, so every logged run can be traced to the exact wording. */
-export const PROMPT_VERSION = createHash("sha256").update(SYSTEM + retryMessage("", [])).digest("hex").slice(0, 8);
+export const PROMPT_VERSION = createHash("sha256")
+  .update(SYSTEM + retryMessage("", []))
+  .digest("hex")
+  .slice(0, 8);

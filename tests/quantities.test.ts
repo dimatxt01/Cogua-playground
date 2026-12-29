@@ -10,9 +10,27 @@ describe("quantitiesIn", () => {
     ["¾ cup flour", [[0.75, "cup"]]],
     ["1/4 cup olive oil", [[0.25, "cup"]]],
     ["2 eggs", [[2, null]]],
-    ["1 (15 oz) can kidney beans", [[1, null], [15, "oz"]]],
-    ["half a box of spaghetti (8oz)", [[0.5, "box"], [8, "oz"]]],
-    ["2-3 tbsp honey", [[2, "tbsp"], [3, "tbsp"]]],
+    [
+      "1 (15 oz) can kidney beans",
+      [
+        [1, null],
+        [15, "oz"],
+      ],
+    ],
+    [
+      "half a box of spaghetti (8oz)",
+      [
+        [0.5, "box"],
+        [8, "oz"],
+      ],
+    ],
+    [
+      "2-3 tbsp honey",
+      [
+        [2, "tbsp"],
+        [3, "tbsp"],
+      ],
+    ],
     ["pinch of salt", [[1, "pinch"]]],
     ["a pinch of salt", [[1, "pinch"]]],
     ["salt to taste", []],

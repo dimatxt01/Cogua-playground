@@ -1,11 +1,28 @@
 import type { z } from "zod";
-import { aboutTheSame, checkIngredient, checkLeftOut, checkServings, findMissed, findUnclaimedCounts, isDuplicate, type Problem, type Rule } from "./check";
+import {
+  aboutTheSame,
+  checkIngredient,
+  checkLeftOut,
+  checkServings,
+  findMissed,
+  findUnclaimedCounts,
+  isDuplicate,
+  type Problem,
+  type Rule,
+} from "./check";
 import { costOf, type Usage } from "./cost";
 import { ReadError } from "./errors";
 import { firstMessage, type Numbered, PROMPT_VERSION, retryMessage, SYSTEM } from "./prompt";
 import { findQuote } from "./quote";
 import { quantitiesIn } from "./quantities";
-import { type FirstRead, FirstReadSchema, type Ingredient, type LeftOut, RetrySchema, type Servings } from "./schema";
+import {
+  type FirstRead,
+  FirstReadSchema,
+  type Ingredient,
+  type LeftOut,
+  RetrySchema,
+  type Servings,
+} from "./schema";
 
 /** One read, then up to two retries. Three calls is the most any recipe can cost. */
 export const MAX_RETRIES = 2;
@@ -15,7 +32,12 @@ const RETRY_UNTIL_MS = 36_000;
 const MAX_FIXES_PER_RETRY = 25;
 const MAX_SKIPPED = 40;
 
-export type Ask = (request: { kind: Attempt["kind"]; system: string; message: string; schema: z.ZodType }) => Promise<{
+export type Ask = (request: {
+  kind: Attempt["kind"];
+  system: string;
+  message: string;
+  schema: z.ZodType;
+}) => Promise<{
   data: unknown;
   usage: Usage;
   stopReason: string;
@@ -23,7 +45,12 @@ export type Ask = (request: { kind: Attempt["kind"]; system: string; message: st
 }>;
 
 export type Row = Ingredient & { id: string; state: "ok" | "needs_look"; why: string | null };
-export type Failure = { item: string; rule: Rule | "unreadable_answer"; message: string; /** What the AI answered. */ tried: unknown };
+export type Failure = {
+  item: string;
+  rule: Rule | "unreadable_answer";
+  message: string;
+  /** What the AI answered. */ tried: unknown;
+};
 export type Attempt = {
   kind: "read" | "retry";
   ms: number;
@@ -54,9 +81,17 @@ export type ReadResult = {
   leftOut: LeftOut[];
   run: RunLog;
 };
-export type Progress = { step: "reading" } | { step: "checking"; found: number } | { step: "retrying"; items: string[]; attempt: number };
+export type Progress =
+  | { step: "reading" }
+  | { step: "checking"; found: number }
+  | { step: "retrying"; items: string[]; attempt: number };
 
-type Options = { ask: Ask; model: string; onProgress?: (progress: Progress) => void; plantedAnswer?: FirstRead };
+type Options = {
+  ask: Ask;
+  model: string;
+  onProgress?: (progress: Progress) => void;
+  plantedAnswer?: FirstRead;
+};
 
 /** Something the checker rejected, and what a fix is allowed to do to it. */
 type Open =
@@ -68,18 +103,37 @@ type Open =
 /** The AI may only drop a row when the rule says it should not have been there. */
 const REMOVABLE = new Set<Rule>(["quote_in_recipe", "quote_names_it", "ruled_out"]);
 
-export async function readRecipe(source: string, { ask, model, onProgress, plantedAnswer }: Options): Promise<ReadResult> {
+export async function readRecipe(
+  source: string,
+  { ask, model, onProgress, plantedAnswer }: Options,
+): Promise<ReadResult> {
   const attempts: Attempt[] = [];
   const started = performance.now();
 
-  async function call<T>(kind: Attempt["kind"], message: string, schema: z.ZodType<T>): Promise<{ data: T | null; attempt: Attempt }> {
+  async function call<T>(
+    kind: Attempt["kind"],
+    message: string,
+    schema: z.ZodType<T>,
+  ): Promise<{ data: T | null; attempt: Attempt }> {
     const answer = await ask({ kind, system: SYSTEM, message, schema }).catch((error: unknown) => {
       if (error instanceof ReadError) error.attempts = attempts;
       throw error;
     });
     const parsed = schema.safeParse(answer.data);
-    const attempt: Attempt = { kind, ms: answer.ms, ...answer.usage, costUsd: costOf(model, answer.usage), failed: [] };
-    if (!parsed.success) attempt.failed.push({ item: "whole answer", rule: "unreadable_answer", message: `Unusable answer (${answer.stopReason})`, tried: null });
+    const attempt: Attempt = {
+      kind,
+      ms: answer.ms,
+      ...answer.usage,
+      costUsd: costOf(model, answer.usage),
+      failed: [],
+    };
+    if (!parsed.success)
+      attempt.failed.push({
+        item: "whole answer",
+        rule: "unreadable_answer",
+        message: `Unusable answer (${answer.stopReason})`,
+        tried: null,
+      });
     attempts.push(attempt);
     return { data: parsed.success ? parsed.data : null, attempt };
   }
@@ -88,14 +142,25 @@ export async function readRecipe(source: string, { ask, model, onProgress, plant
   let first: FirstRead | null = null;
   if (plantedAnswer) {
     first = structuredClone(plantedAnswer);
-    attempts.push({ kind: "read", ms: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, failed: [], planted: true });
+    attempts.push({
+      kind: "read",
+      ms: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      costUsd: 0,
+      failed: [],
+      planted: true,
+    });
   }
   while (!first && attempts.length <= MAX_RETRIES) {
     first = (await call("read", firstMessage(source), FirstReadSchema)).data;
   }
   if (!first) throw Object.assign(new ReadError("unreadable"), { attempts });
 
-  const finish = (status: ReadResult["status"], parts: Omit<ReadResult, "status" | "run">): ReadResult => ({
+  const finish = (
+    status: ReadResult["status"],
+    parts: Omit<ReadResult, "status" | "run">,
+  ): ReadResult => ({
     status,
     ...parts,
     run: {
@@ -104,14 +169,24 @@ export async function readRecipe(source: string, { ask, model, onProgress, plant
       model,
       promptVersion: PROMPT_VERSION,
       attempts,
-      needsLook: [...parts.ingredients.filter((row) => row.state === "needs_look").map((row) => row.name), ...parts.missed.map((m) => m.quote)],
+      needsLook: [
+        ...parts.ingredients.filter((row) => row.state === "needs_look").map((row) => row.name),
+        ...parts.missed.map((m) => m.quote),
+      ],
       costUsd: attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0),
       ms: Math.round(performance.now() - started),
     },
   });
 
   if (!first.isRecipe || first.ingredients.length === 0) {
-    return finish("not_a_recipe", { title: null, servings: null, makes: null, ingredients: [], missed: [], leftOut: [] });
+    return finish("not_a_recipe", {
+      title: null,
+      servings: null,
+      makes: null,
+      ingredients: [],
+      missed: [],
+      leftOut: [],
+    });
   }
 
   const draft = first;
@@ -122,30 +197,52 @@ export async function readRecipe(source: string, { ask, model, onProgress, plant
   attempts.at(-1)!.failed = describe(draft, open);
 
   while (attempts.length <= MAX_RETRIES && performance.now() - started < RETRY_UNTIL_MS) {
-    const fixable = open.filter((entry) => entry.problems.some((problem) => problem.who === "ai")).slice(0, MAX_FIXES_PER_RETRY);
+    const fixable = open
+      .filter((entry) => entry.problems.some((problem) => problem.who === "ai"))
+      .slice(0, MAX_FIXES_PER_RETRY);
     if (fixable.length === 0) break;
 
-    onProgress?.({ step: "retrying", items: fixable.map((entry) => nameOf(draft, entry)), attempt: attempts.length });
+    onProgress?.({
+      step: "retrying",
+      items: fixable.map((entry) => nameOf(draft, entry)),
+      attempt: attempts.length,
+    });
     const numbered: Numbered[] = fixable.map((entry, i) => ({
       problem: i + 1,
       answer: answerOf(draft, entry),
       errors: entry.problems.map((problem) => problem.message),
     }));
-    const retry = await call("retry", retryMessage(source, numbered), RetrySchema).catch((error: unknown) => {
-      if (error instanceof ReadError) return error;
-      throw error;
-    });
+    const retry = await call("retry", retryMessage(source, numbered), RetrySchema).catch(
+      (error: unknown) => {
+        if (error instanceof ReadError) return error;
+        throw error;
+      },
+    );
     if (retry instanceof ReadError) {
       // The first read is still good, so keep it and flag what we could not fix.
-      const noAnswer: Failure = { item: "retry", rule: "unreadable_answer", message: `No answer (${retry.code})`, tried: null };
-      attempts.push({ kind: "retry", ms: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, failed: [noAnswer, ...describe(draft, open)] });
+      const noAnswer: Failure = {
+        item: "retry",
+        rule: "unreadable_answer",
+        message: `No answer (${retry.code})`,
+        tried: null,
+      };
+      attempts.push({
+        kind: "retry",
+        ms: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        failed: [noAnswer, ...describe(draft, open)],
+      });
       break;
     }
     const { data, attempt } = retry;
     if (data) {
       applyFixes(source, draft, fixable, data.fixes);
       fixable.forEach((entry, i) => {
-        const answered = data.fixes.some((fix) => fix.problem === i + 1 && fix.ingredients.length === 0);
+        const answered = data.fixes.some(
+          (fix) => fix.problem === i + 1 && fix.ingredients.length === 0,
+        );
         if (entry.kind === "missed" && !entry.certain && answered) dismissed.add(entry.quote);
       });
     }
@@ -154,8 +251,14 @@ export async function readRecipe(source: string, { ask, model, onProgress, plant
   }
 
   // Out of tries, or only the person can answer. Nothing uncertain passes silently.
-  const problemsByRow = new Map(open.flatMap((entry) => (entry.kind === "ingredient" ? [[entry.index, entry.problems] as const] : [])));
-  const doubtfulLeftOut = new Set(open.flatMap((entry) => (entry.kind === "leftOut" ? [entry.index] : [])));
+  const problemsByRow = new Map(
+    open.flatMap((entry) =>
+      entry.kind === "ingredient" ? [[entry.index, entry.problems] as const] : [],
+    ),
+  );
+  const doubtfulLeftOut = new Set(
+    open.flatMap((entry) => (entry.kind === "leftOut" ? [entry.index] : [])),
+  );
   const servingsFailed = open.some((entry) => entry.kind === "servings");
 
   return finish("ok", {
@@ -164,11 +267,18 @@ export async function readRecipe(source: string, { ask, model, onProgress, plant
     makes: draft.makes && findQuote(source, draft.makes) ? draft.makes : null,
     ingredients: draft.ingredients.map((item, i) => {
       const problems = problemsByRow.get(i);
-      return { ...item, id: `row-${i}`, state: problems ? "needs_look" : "ok", why: problems?.[0]?.rule ?? null };
+      return {
+        ...item,
+        id: `row-${i}`,
+        state: problems ? "needs_look" : "ok",
+        why: problems?.[0]?.rule ?? null,
+      };
     }),
     missed: [
       ...open.flatMap((entry) => (entry.kind === "missed" ? [entry.quote] : [])),
-      ...draft.leftOut.filter((item, i) => doubtfulLeftOut.has(i) && findQuote(source, item.quote)).map((item) => item.quote),
+      ...draft.leftOut
+        .filter((item, i) => doubtfulLeftOut.has(i) && findQuote(source, item.quote))
+        .map((item) => item.quote),
     ].map((quote, i) => ({ id: `missed-${i}`, quote })),
     leftOut: draft.leftOut.filter((_, i) => !doubtfulLeftOut.has(i)),
   });
@@ -190,20 +300,39 @@ function findProblems(source: string, draft: FirstRead, dismissed: Set<string>):
   const claimed = [...draft.ingredients, ...draft.leftOut].map((item) => item.quote);
   if (draft.servings) claimed.push(draft.servings.quote);
   if (draft.makes) claimed.push(draft.makes);
-  const missed = findMissed(source, claimed, draft.ingredients.map((item) => item.name));
+  const missed = findMissed(
+    source,
+    claimed,
+    draft.ingredients.map((item) => item.name),
+  );
   const counts = findUnclaimedCounts(source, claimed).filter((quote) => !dismissed.has(quote));
   for (const quote of [...new Set([...missed, ...counts])].slice(0, MAX_SKIPPED)) {
     const certain = quantitiesIn(quote).some((quantity) => quantity.unit !== null);
     const message = certain
       ? `"${quote}" has an amount, but no ingredient uses it. Add it if it is an ingredient.`
       : `"${quote}" has a number, but no ingredient uses it. Add it if it is an ingredient. If not, leave the fix empty.`;
-    open.push({ kind: "missed", quote, certain, problems: [{ rule: "text_skipped", who: "ai", message }] });
+    open.push({
+      kind: "missed",
+      quote,
+      certain,
+      problems: [{ rule: "text_skipped", who: "ai", message }],
+    });
   }
   return open;
 }
 
 /** Changes only what was rejected. Everything the checker accepted stays exactly as it was. */
-function applyFixes(source: string, draft: FirstRead, asked: Open[], fixes: { problem: number; ingredients: Ingredient[]; leftOut: LeftOut[]; servings: Servings | null }[]): void {
+function applyFixes(
+  source: string,
+  draft: FirstRead,
+  asked: Open[],
+  fixes: {
+    problem: number;
+    ingredients: Ingredient[];
+    leftOut: LeftOut[];
+    servings: Servings | null;
+  }[],
+): void {
   const newRows = new Map<number, Ingredient[]>();
   const dropLeftOut = new Set<number>();
   const extraRows: Ingredient[] = [];
@@ -219,19 +348,23 @@ function applyFixes(source: string, draft: FirstRead, asked: Open[], fixes: { pr
       const rejected = draft.ingredients[entry.index]!;
       const rows = fix.ingredients.filter((item) => aboutTheSame(source, rejected, item));
       const leftOut = fix.leftOut.filter((item) => aboutTheSame(source, rejected, item));
-      const saysRemove = fix.ingredients.length === 0 && entry.problems.some((problem) => REMOVABLE.has(problem.rule));
+      const saysRemove =
+        fix.ingredients.length === 0 &&
+        entry.problems.some((problem) => REMOVABLE.has(problem.rule));
       if (rows.length > 0 || leftOut.length > 0 || saysRemove) newRows.set(entry.index, rows);
       extraLeftOut.push(...leftOut);
     } else {
       extraRows.push(...fix.ingredients);
       extraLeftOut.push(...fix.leftOut);
-      if (entry.kind === "leftOut" && fix.ingredients.length + fix.leftOut.length > 0) dropLeftOut.add(entry.index);
+      if (entry.kind === "leftOut" && fix.ingredients.length + fix.leftOut.length > 0)
+        dropLeftOut.add(entry.index);
     }
   });
 
   draft.ingredients = draft.ingredients.flatMap((item, i) => newRows.get(i) ?? [item]);
   for (const row of extraRows) {
-    if (!draft.ingredients.some((item) => isDuplicate(source, item, row))) draft.ingredients.push(row);
+    if (!draft.ingredients.some((item) => isDuplicate(source, item, row)))
+      draft.ingredients.push(row);
   }
   draft.leftOut = [...draft.leftOut.filter((_, i) => !dropLeftOut.has(i)), ...extraLeftOut];
 }
@@ -250,4 +383,11 @@ function nameOf(draft: FirstRead, entry: Open): string {
 }
 
 const describe = (draft: FirstRead, open: Open[]): Failure[] =>
-  open.flatMap((entry) => entry.problems.map(({ rule, message }) => ({ item: nameOf(draft, entry), rule, message, tried: structuredClone(answerOf(draft, entry)) })));
+  open.flatMap((entry) =>
+    entry.problems.map(({ rule, message }) => ({
+      item: nameOf(draft, entry),
+      rule,
+      message,
+      tried: structuredClone(answerOf(draft, entry)),
+    })),
+  );
