@@ -20,9 +20,12 @@ export function formatMeasure({ amount, unit }: { amount: number | null; unit: s
 
 /** null means left empty on purpose, undefined means we could not read it as a number. */
 export function parseAmount(text: string): number | null | undefined {
-  if (text.trim() === "") return null;
-  const value = quantitiesIn(text)[0]?.value;
-  return value && value > 0 ? value : undefined;
+  const typed = text.trim();
+  if (typed === "") return null;
+  const [found, ...others] = quantitiesIn(typed);
+  // Read all of it or none of it, so "2 or 3" is never quietly saved as 2.
+  const isWhole = found && others.length === 0 && !found.unit && found.start === 0 && found.end === typed.length;
+  return isWhole && found.value > 0 ? found.value : undefined;
 }
 
 export const formatServings = ({ min, max }: { min: number; max: number }) => (min === max ? `${min}` : `${min}–${max}`);

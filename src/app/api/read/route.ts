@@ -41,7 +41,10 @@ export async function POST(request: Request): Promise<Response> {
         send({ type: "result", result });
       } catch (error) {
         const code = error instanceof ReadError ? error.code : "down";
-        if (!request.signal.aborted) console.error(JSON.stringify({ event: "recipe_read_failed", code, detail: error instanceof Error ? error.message : "unknown" }));
+        const attempts = error instanceof ReadError ? error.attempts : [];
+        const costUsd = attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0);
+        const event = request.signal.aborted ? "recipe_read_cancelled" : "recipe_read_failed";
+        console.error(JSON.stringify({ event, code, detail: error instanceof Error ? error.message : "unknown", costUsd, attempts }));
         send({ type: "error", code });
       } finally {
         if (!request.signal.aborted) controller.close();

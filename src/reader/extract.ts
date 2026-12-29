@@ -6,11 +6,12 @@ import type { Ask } from "./run";
 export const DEFAULT_MODEL = "claude-haiku-5-5";
 /** A hard ceiling on what one call can cost, thinking included. */
 const MAX_OUTPUT_TOKENS = 6000;
-const TIMEOUT_MS = 40_000;
+const TIMEOUT_MS = 18_000;
 /** Pinned, because the SDK otherwise follows ANTHROPIC_BASE_URL and would send people's keys wherever that points. */
 const API_URL = "https://api.anthropic.com";
 
 function toReadError(error: unknown): unknown {
+  if (error instanceof Anthropic.APIUserAbortError) return error;
   if (error instanceof Anthropic.EnforcedSpendLimitReachedError || error instanceof Anthropic.PaymentRequiredError) return new ReadError("limit");
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return new ReadError("bad_key");
   if (error instanceof Anthropic.RateLimitError) return new ReadError("busy");
@@ -21,9 +22,9 @@ function toReadError(error: unknown): unknown {
 /** The only place that talks to the AI. */
 export function askClaude(apiKey: string | undefined, model: string, signal?: AbortSignal): Ask {
   if (!apiKey) throw new ReadError("no_key");
-  const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS, maxRetries: 1 });
+  const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS });
 
-  return async ({ system, message, schema }) => {
+  return async ({ kind, system, message, schema }) => {
     const started = performance.now();
     const response = await client.messages
       .create(
@@ -34,7 +35,8 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
           messages: [{ role: "user", content: message }],
           output_config: { effort: "low", format: zodOutputFormat(schema) },
         },
-        { signal },
+        // A failed retry only means the item gets flagged, so don't keep someone waiting for a second go.
+        { signal, maxRetries: kind === "read" ? 1 : 0 },
       )
       .catch((error: unknown) => {
         throw toReadError(error);

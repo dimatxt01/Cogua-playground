@@ -11,10 +11,12 @@ const WORDS: Record<string, number> = {
 };
 
 const NUMBER = [
-  String.raw`(?<mixed>\d+\s+\d+\/\d+)`,
-  String.raw`(?<fraction>\d+\/\d+)`,
-  String.raw`(?<vulgar>\d*\s?[¼½¾⅓⅔⅛⅜⅝⅞])`,
-  String.raw`(?<decimal>\d+(?:\.\d+)?)`,
+  String.raw`(?<andHalf>(?:\d+|\b(?:one|two|three|four|five|six))[ \t]+and[ \t]+a[ \t]+half)\b`,
+  String.raw`(?<mixed>\d+(?:[ \t]+and[ \t]+|[ \t]+|-)\d+[\/⁄]\d+)`,
+  String.raw`(?<fraction>\d+[\/⁄]\d+)`,
+  String.raw`(?<vulgar>(?:\d+(?:[ \t]+and[ \t]+|[ \t]|-)?)?[¼½¾⅓⅔⅛⅜⅝⅞])`,
+  String.raw`(?<thousands>\d{1,3}(?:,\d{3})+(?:\.\d+)?)`,
+  String.raw`(?<decimal>\d+(?:\.\d+|,\d{1,2}(?!\d))?|\.\d+)`,
   String.raw`\b(?<half>half\s+(?:of\s+)?an?|a\s+half)\b`,
   String.raw`\b(?<word>${Object.keys(WORDS).join("|")})\b`,
 ].join("|");
@@ -23,19 +25,21 @@ const RANGE_GAP = /^\s*(?:-|–|—|to)\s*$/;
 const BARE_MEASURE = /\b(?:pinch|dash|handful|bunch|sprig)\b/gi;
 
 function divide(text: string): number {
-  const [top, bottom] = text.split("/").map(Number);
+  const [top, bottom] = text.split(/[/⁄]/).map(Number);
   return top! / bottom!;
 }
 
 function valueOf(groups: Record<string, string | undefined>): number {
-  const { mixed, fraction, vulgar, decimal, word } = groups;
-  if (mixed) {
-    const [whole, part] = mixed.split(/\s+/);
-    return Number(whole) + divide(part!);
+  const { andHalf, mixed, fraction, vulgar, thousands, decimal, word } = groups;
+  if (andHalf) {
+    const whole = andHalf.split(/\s/)[0]!.toLowerCase();
+    return (WORDS[whole] ?? Number(whole)) + 1 / 2;
   }
+  if (mixed) return Number.parseInt(mixed, 10) + divide(/\d+[/⁄]\d+$/.exec(mixed)![0]);
   if (fraction) return divide(fraction);
-  if (vulgar) return Number(vulgar.slice(0, -1).trim() || 0) + VULGAR[vulgar.at(-1)!]!;
-  if (decimal) return Number(decimal);
+  if (vulgar) return (Number.parseInt(vulgar, 10) || 0) + VULGAR[vulgar.at(-1)!]!;
+  if (thousands) return Number(thousands.replaceAll(",", ""));
+  if (decimal) return Number(decimal.replace(",", "."));
   if (word) return WORDS[word.toLowerCase()]!;
   return 1 / 2;
 }

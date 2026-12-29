@@ -1,6 +1,6 @@
 # Recipe reader
 
-Paste a messy recipe, get clean data back. AI reads it, plain code checks every field against the original text, and the screen asks only about what is still in doubt.
+Paste a messy recipe, get clean data back. AI reads it, plain code checks every amount, unit and quote against the original text, and the screen asks only about what is still in doubt.
 
 ## Run it
 
@@ -36,16 +36,16 @@ The eval exits with an error on any must-pass miss, so it can block a model or p
 
 Same result for about a fifteenth of the price. 100,000 recipes would cost about $60.
 
-**Capping spend, built:** 6,000 characters in, 6,000 tokens out, 3 calls per recipe (about 1 cent at the very worst), 10 reads a minute per visitor, and a hard monthly limit on the Anthropic workspace.
+**Capping spend, built:** 6,000 characters in, 6,000 tokens out, 3 calls per recipe (about 2 cents at the very worst), 10 reads a minute per visitor, and a hard monthly limit on the Anthropic workspace.
 **Next:** a daily limit per user and a daily budget in a shared store. When it runs out, the app falls back to typing by hand.
 
 ## How I thought about it
 
 - **Checking that the quote exists isn't enough.** A real quote can sit next to a wrong number, so the amount and unit must be in the quote too.
 - **Vague is not wrong.** "Parmesan?? lots" goes straight to the user. Retrying would pay the AI to guess.
-- **A retry can't break what passed.** Accepted rows are frozen, and the AI can't delete a row to make an error go away.
+- **A retry can't break what passed.** Accepted rows are frozen, and a fix has to be about the row it fixes. If the retry itself fails, the first read is kept and the open items are flagged.
 - **The number I watch is "wrong and not flagged".** A flagged mistake costs one tap. A silent one ruins dinner.
-- **The prompt never quotes the test recipes,** so the eval measures reading and not memory.
+- **The prompt doesn't quote the test recipes,** but its examples do cover the same patterns. So a perfect score here is a floor, not proof, and real recipes come next.
 - **"Makes 12 pancakes" is not servings,** so the app asks.
 - The eval earned its place: it caught my own checker blaming the parmesan for the next sentence ("but i cut it").
 
