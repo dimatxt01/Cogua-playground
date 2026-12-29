@@ -77,6 +77,15 @@ describe("readRecipe", () => {
     expect(result.missed).toEqual([]);
   });
 
+  it("lets the AI rule out a stray number once it has looked again", async () => {
+    const source = `${SOURCE} Cut into 2 triangles.`;
+    const ai = script(first(), { fixes: [fix(1, [])] });
+    const result = await readRecipe(source, { ask: ai.ask, model: "claude-haiku-5-5" });
+    expect(ai.sent[1]).toContain("2 triangles");
+    expect(ai.sent).toHaveLength(2);
+    expect(result.missed).toEqual([]);
+  });
+
   it("adds up the cost of every call, retries included", async () => {
     const ai = script(first({ ingredients: [bread, { ...butter, unit: "knob" }, jam] }), { fixes: [fix(1, [butter])] });
     const result = await read(ai.ask);

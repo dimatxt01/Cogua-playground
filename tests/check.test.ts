@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkIngredient, checkLeftOut, checkServings, findMissed } from "@/reader/check";
+import { checkIngredient, checkLeftOut, checkServings, findMissed, findUnclaimedCounts } from "@/reader/check";
 import type { Ingredient } from "@/reader/schema";
 
 const recipe = (name: string) => readFileSync(`evals/recipes/${name}.txt`, "utf8");
@@ -63,6 +63,10 @@ describe("bad rows are caught", () => {
       name: "baking powder", amount: 1, unit: "tsp", quote: "1 tsp baking powder (NOT soda)",
       alternative: { name: "baking soda", amount: 1, unit: "tsp" },
     }],
+    ["alternative amount lost its unit", "unit_matches", chili, {
+      name: "chili powder", amount: 1, unit: "tbsp", quote: "1 tbsp chili powder (2 if you like it hot)",
+      alternative: { name: "chili powder", amount: 2, unit: null },
+    }],
     ["alternative amount misread", "amount_in_quote", pasta, {
       name: "garlic", amount: 3, unit: "clove", quote: "3 cloves garlic or 1 1/2 tsp jarred",
       alternative: { name: "jarred garlic", amount: 15, unit: "tsp" },
@@ -74,6 +78,26 @@ describe("bad rows are caught", () => {
   it("asks the person, not the AI, when the recipe is vague", () => {
     const problems = checkIngredient(pasta, row({ name: "parmesan", amount: null, unit: null, quote: "parmesan?? lots" }));
     expect(problems.map((p) => [p.rule, p.who])).toEqual([["amount_is_vague", "person"]]);
+  });
+});
+
+describe("found by the eval", () => {
+  it("does not blame an ingredient for what the next sentence says", () => {
+    const problems = checkIngredient(pasta, row({ name: "parmesan", amount: null, unit: null, quote: "parmesan?? lots." }));
+    expect(problems.map((p) => p.rule)).toEqual(["amount_is_vague"]);
+  });
+  it("wants the exact amount when part of a container is also given as a weight", () => {
+    expect(rules(pasta, { name: "spaghetti", amount: 0.5, unit: "box", quote: "half a box of spaghetti (8oz)" })).toEqual(["exact_amount_given"]);
+    expect(rules(pasta, { name: "spaghetti", amount: 8, unit: "oz", quote: "half a box of spaghetti (8oz)" })).toEqual([]);
+  });
+  it("notices a counted item that was skipped", () => {
+    expect(findUnclaimedCounts(pasta, ["half a box of spaghetti (8oz)", "3 cloves garlic or 1 1/2 tsp jarred", "1/4 cup olive oil"])).toEqual([
+      "1 lemon plus the juice",
+    ]);
+    expect(findUnclaimedCounts(pancakes, ["200g flour", "300 ml milk", "1 tbsp sugar", "1 tsp baking powder"])).toEqual(["2 eggs"]);
+  });
+  it("does not mistake times, temperatures and yields for ingredients", () => {
+    expect(findUnclaimedCounts("Bake at 400F for 25 min. Simmer 1 hr. Makes about 12 pancakes. Feeds 8. Serves 6-8.", [])).toEqual([]);
   });
 });
 
