@@ -1,0 +1,15 @@
+{
+  "title": "Nana's cornbread",
+  "servings": { "min": 8, "max": 8 },
+  "makes": null,
+  "ingredients": [
+    { "name": "cornmeal", "amount": 1.5, "unit": "cup", "note": null, "alternative": null },
+    { "name": "flour", "amount": 0.75, "unit": "cup", "note": null, "alternative": null },
+    { "name": "honey", "amount": 2, "unit": "tbsp", "note": null, "alternative": { "name": "honey", "amount": 3, "unit": "tbsp" } },
+    { "name": "butter", "amount": 1, "unit": "stick", "note": "melted", "alternative": null },
+    { "name": "eggs", "amount": 2, "unit": null, "note": "large", "alternative": null },
+    { "name": "salt", "amount": 1, "unit": "pinch", "note": null, "alternative": null }
+  ],
+  "needsLook": [],
+  "leftOut": []
+}

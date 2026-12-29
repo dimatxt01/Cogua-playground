@@ -1,0 +1,14 @@
+{
+  "title": "Lemon garlic pasta",
+  "servings": null,
+  "makes": null,
+  "ingredients": [
+    { "name": "spaghetti", "amount": 8, "unit": "oz", "note": "about half a box", "alternative": null },
+    { "name": "garlic", "amount": 3, "unit": "clove", "note": null, "alternative": { "name": "jarred garlic", "amount": 1.5, "unit": "tsp" } },
+    { "name": "olive oil", "amount": 0.25, "unit": "cup", "note": null, "alternative": null },
+    { "name": "lemon", "amount": 1, "unit": null, "note": "zest and juice", "alternative": null },
+    { "name": "parmesan", "amount": null, "unit": null, "note": "lots", "alternative": null }
+  ],
+  "needsLook": ["parmesan"],
+  "leftOut": ["heavy cream"]
+}

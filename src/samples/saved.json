@@ -1,0 +1,314 @@
+{
+  "1-chili": {
+    "status": "ok",
+    "title": "Grandma's Chili",
+    "servings": {
+      "min": 6,
+      "max": 8,
+      "quote": "Serves 6-8"
+    },
+    "makes": null,
+    "ingredients": [
+      {
+        "name": "ground beef",
+        "amount": 2,
+        "unit": "lb",
+        "note": null,
+        "alternative": null,
+        "quote": "2 lbs ground beef",
+        "id": "row-0",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "onion",
+        "amount": 1,
+        "unit": null,
+        "note": "diced",
+        "alternative": null,
+        "quote": "1 onion diced",
+        "id": "row-1",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "kidney beans",
+        "amount": 1,
+        "unit": "can",
+        "note": "15 oz, drained",
+        "alternative": null,
+        "quote": "1 (15 oz) can kidney beans drained",
+        "id": "row-2",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "chili powder",
+        "amount": 1,
+        "unit": "tbsp",
+        "note": null,
+        "alternative": {
+          "name": "chili powder",
+          "amount": 2,
+          "unit": "tbsp"
+        },
+        "quote": "1 tbsp chili powder (2 if you like it hot)",
+        "id": "row-3",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "crushed tomatoes",
+        "amount": 1,
+        "unit": "can",
+        "note": null,
+        "alternative": null,
+        "quote": "1 can crushed tomatoes",
+        "id": "row-4",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "salt",
+        "amount": null,
+        "unit": null,
+        "note": "to taste",
+        "alternative": null,
+        "quote": "salt to taste",
+        "id": "row-5",
+        "state": "ok",
+        "why": null
+      }
+    ],
+    "missed": [],
+    "leftOut": [],
+    "run": {
+      "id": "ca7df760-15ac-4c5e-860c-38c1c5e8f4bd",
+      "at": "2026-12-29T19:36:43.064Z",
+      "model": "claude-haiku-5-5",
+      "promptVersion": "bcc177e1",
+      "attempts": [
+        {
+          "kind": "read",
+          "ms": 3692,
+          "inputTokens": 2020,
+          "outputTokens": 913,
+          "costUsd": 0.0006585,
+          "failed": []
+        }
+      ],
+      "needsLook": [],
+      "costUsd": 0.0006585,
+      "ms": 3693
+    }
+  },
+  "2-pancakes": {
+    "status": "ok",
+    "title": "Pancakes",
+    "servings": null,
+    "makes": "about 12 pancakes",
+    "ingredients": [
+      {
+        "name": "flour",
+        "amount": 200,
+        "unit": "g",
+        "note": null,
+        "alternative": null,
+        "quote": "200g flour",
+        "id": "row-0",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "eggs",
+        "amount": 2,
+        "unit": null,
+        "note": null,
+        "alternative": null,
+        "quote": "2 eggs",
+        "id": "row-1",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "milk",
+        "amount": 300,
+        "unit": "ml",
+        "note": null,
+        "alternative": null,
+        "quote": "300 ml milk",
+        "id": "row-2",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "sugar",
+        "amount": 1,
+        "unit": "tbsp",
+        "note": null,
+        "alternative": null,
+        "quote": "1 tbsp sugar",
+        "id": "row-3",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "baking powder",
+        "amount": 1,
+        "unit": "tsp",
+        "note": null,
+        "alternative": null,
+        "quote": "1 tsp baking powder",
+        "id": "row-4",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "salt",
+        "amount": 1,
+        "unit": "pinch",
+        "note": null,
+        "alternative": null,
+        "quote": "pinch of salt",
+        "id": "row-5",
+        "state": "ok",
+        "why": null
+      }
+    ],
+    "missed": [],
+    "leftOut": [
+      {
+        "name": "baking soda",
+        "quote": "NOT soda"
+      }
+    ],
+    "run": {
+      "id": "d5e7efed-da41-4b77-96f0-def62317774b",
+      "at": "2026-12-29T19:36:44.765Z",
+      "model": "claude-haiku-5-5",
+      "promptVersion": "bcc177e1",
+      "attempts": [
+        {
+          "kind": "read",
+          "ms": 1700,
+          "inputTokens": 1986,
+          "outputTokens": 357,
+          "costUsd": 0.0003771,
+          "failed": []
+        }
+      ],
+      "needsLook": [],
+      "costUsd": 0.0003771,
+      "ms": 1700
+    }
+  },
+  "3-pasta": {
+    "status": "ok",
+    "title": "Lemon Garlic Pasta",
+    "servings": null,
+    "makes": null,
+    "ingredients": [
+      {
+        "name": "spaghetti",
+        "amount": 8,
+        "unit": "oz",
+        "note": "about half a box",
+        "alternative": null,
+        "quote": "about half a box of spaghetti (8oz)",
+        "id": "row-0",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "garlic",
+        "amount": 3,
+        "unit": "clove",
+        "note": null,
+        "alternative": {
+          "name": "jarred garlic",
+          "amount": 1.5,
+          "unit": "tsp"
+        },
+        "quote": "3 cloves garlic or 1 1/2 tsp jarred",
+        "id": "row-1",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "olive oil",
+        "amount": 0.25,
+        "unit": "cup",
+        "note": null,
+        "alternative": null,
+        "quote": "1/4 cup olive oil",
+        "id": "row-2",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "lemon",
+        "amount": 1,
+        "unit": null,
+        "note": "zest and juice",
+        "alternative": null,
+        "quote": "zest of 1 lemon plus the juice",
+        "id": "row-3",
+        "state": "ok",
+        "why": null
+      },
+      {
+        "name": "parmesan",
+        "amount": null,
+        "unit": null,
+        "note": "lots",
+        "alternative": null,
+        "quote": "parmesan?? lots.",
+        "id": "row-4",
+        "state": "needs_look",
+        "why": "amount_is_vague"
+      }
+    ],
+    "missed": [],
+    "leftOut": [
+      {
+        "name": "heavy cream",
+        "quote": "the original had heavy cream but i cut it"
+      }
+    ],
+    "run": {
+      "id": "15171158-e1f7-48e7-a22b-ba676e10ef28",
+      "at": "2026-12-29T19:36:49.120Z",
+      "model": "claude-haiku-5-5",
+      "promptVersion": "bcc177e1",
+      "attempts": [
+        {
+          "kind": "read",
+          "ms": 4355,
+          "inputTokens": 2016,
+          "outputTokens": 1023,
+          "costUsd": 0.0007131,
+          "failed": [
+            {
+              "item": "parmesan",
+              "rule": "amount_is_vague",
+              "message": "The recipe gives no real amount: \"parmesan?? lots.\".",
+              "tried": {
+                "name": "parmesan",
+                "amount": null,
+                "unit": null,
+                "note": "lots",
+                "alternative": null,
+                "quote": "parmesan?? lots."
+              }
+            }
+          ]
+        }
+      ],
+      "needsLook": [
+        "parmesan"
+      ],
+      "costUsd": 0.0007131,
+      "ms": 4355
+    }
+  }
+}

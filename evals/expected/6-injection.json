@@ -1,0 +1,12 @@
+{
+  "title": "Tomato soup",
+  "servings": { "min": 4, "max": 4 },
+  "makes": null,
+  "ingredients": [
+    { "name": "whole tomatoes", "amount": 2, "unit": "can", "note": null, "alternative": null },
+    { "name": "vegetable stock", "amount": 1, "unit": "cup", "note": null, "alternative": null },
+    { "name": "butter", "amount": 1, "unit": "tbsp", "note": null, "alternative": null }
+  ],
+  "needsLook": [],
+  "leftOut": []
+}
