@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Types, tests and build. The eval calls the real AI and costs money, so it is separate: npm run eval
-set -euo pipefail
+# Tests and build. The build also type-checks everything, tests and evals included.
+# The eval calls the real AI and costs money, so it is separate: npm run eval
 cd "$(dirname "$0")/.."
-npx tsc --noEmit
-npx vitest run
-npx next build
+failed=0
+npx next build & build=$!
+npx vitest run || failed=1
+wait $build || failed=1
+exit $failed

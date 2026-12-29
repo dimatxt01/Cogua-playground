@@ -1,4 +1,4 @@
-/** Dollars per million tokens, from Anthropic's price list, checked 2026-12-29. Thinking is billed as output. */
+/** Dollars per million tokens. Checked against Anthropic's price list on 2026-12-29. */
 const PRICES: Record<string, { input: number; output: number }> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
   "claude-sonnet-5-6": { input: 2, output: 10 },
@@ -11,10 +11,7 @@ export const knownModels = Object.keys(PRICES);
 
 export function costOf(model: string, usage: Usage): number {
   const price = PRICES[model];
-  if (!price)
-    throw new Error(
-      `No price for "${model}". Add it to src/reader/cost.ts so the cost stays honest.`,
-    );
+  if (!price) throw new Error(`No price for "${model}". Add it to src/reader/cost.ts.`);
   return (usage.inputTokens * price.input + usage.outputTokens * price.output) / 1_000_000;
 }
 

@@ -5,8 +5,8 @@ const MAX_TRACKED = 5_000;
 const recent = new Map<string, number[]>();
 
 /**
- * Slows down one visitor hammering the shared key. It lives in memory, so each server instance counts
- * separately. The hard stop is the spend limit on the Anthropic workspace, not this.
+ * Up to 10 reads a minute per visitor. The counts are in memory, so each server instance has its own.
+ * What really caps spending is the limit on the Anthropic workspace.
  */
 export function allowRead(visitor: string, now = Date.now()): boolean {
   const reads = (recent.get(visitor) ?? []).filter((at) => now - at < WINDOW_MS);

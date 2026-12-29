@@ -3,11 +3,10 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { ReadError } from "./errors";
 import type { Ask } from "./run";
 
-export const DEFAULT_MODEL = "claude-haiku-5-5";
-/** A hard ceiling on what one call can cost, thinking included. */
+/** Caps what one call can cost. Thinking counts too. */
 const MAX_OUTPUT_TOKENS = 6000;
 const TIMEOUT_MS = 18_000;
-/** Pinned, because the SDK otherwise follows ANTHROPIC_BASE_URL and would send people's keys wherever that points. */
+/** Set here because the SDK reads ANTHROPIC_BASE_URL, which could send keys to a proxy. */
 const API_URL = "https://api.anthropic.com";
 
 function toReadError(error: unknown): unknown {
@@ -31,7 +30,7 @@ function toReadError(error: unknown): unknown {
   return error;
 }
 
-/** The only place that talks to the AI. */
+/** Every AI call goes through here. */
 export function askClaude(apiKey: string | undefined, model: string, signal?: AbortSignal): Ask {
   if (!apiKey) throw new ReadError("no_key");
   const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS });
@@ -47,7 +46,7 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
           messages: [{ role: "user", content: message }],
           output_config: { effort: "low", format: zodOutputFormat(schema) },
         },
-        // A failed retry only means the item gets flagged, so don't keep someone waiting for a second go.
+        // If a retry fails the item is flagged anyway, so it isn't worth making people wait.
         { signal, maxRetries: kind === "read" ? 1 : 0 },
       )
       .catch((error: unknown) => {

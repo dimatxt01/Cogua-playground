@@ -1,13 +1,15 @@
 import type { FirstRead } from "@/reader/schema";
+import { SAMPLES } from "./recipes";
 
 /**
- * A wrong first answer for the pasta recipe, written by hand to show the checker working on demand.
- * Only the first answer is fake: the checks, the errors sent back and the AI's retry are all real.
+ * A wrong first answer for the pasta, written by hand so the demo can show the checker at work.
+ * Everything after it is real: the checks, the errors sent back and the AI's retry.
  *
- * Mistakes: spaghetti "8 box", garlic alternative misread as 15, olive oil quote reworded,
- * the cream that was cut is listed, and the lemon is skipped.
+ * What's wrong: spaghetti is "8 box", the jarred garlic is 15 tsp, the olive oil quote is reworded,
+ * the cream that was cut is listed, and the lemon is missing.
  */
 export const PLANTED_SAMPLE_ID = "3-pasta";
+export const PLANTED_SAMPLE = SAMPLES.find((sample) => sample.id === PLANTED_SAMPLE_ID)!;
 export const PLANTED_ANSWER: FirstRead = {
   isRecipe: true,
   title: "Lemon garlic pasta",
