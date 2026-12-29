@@ -32,12 +32,17 @@ export function formatMeasure({
   return unit ? `${formatAmount(amount)} ${unitLabel(unit, amount)}` : formatAmount(amount);
 }
 
-/** null means left empty on purpose, undefined means we could not read it as a number. */
+/** "3 cloves garlic", or just "salt" when there is no amount. */
+export function formatItem(item: { name: string; amount: number | null; unit: string | null }) {
+  return [formatMeasure(item), item.name].filter(Boolean).join(" ");
+}
+
+/** null means it was left empty. undefined means it is not a number. */
 export function parseAmount(text: string): number | null | undefined {
   const typed = text.trim();
   if (typed === "") return null;
   const [found, ...others] = quantitiesIn(typed);
-  // Read all of it or none of it, so "2 or 3" is never quietly saved as 2.
+  // The number has to be the whole text, or "2 or 3" would be saved as 2.
   const isWhole =
     found && others.length === 0 && !found.unit && found.start === 0 && found.end === typed.length;
   return isWhole && found.value > 0 ? found.value : undefined;
@@ -45,14 +50,14 @@ export function parseAmount(text: string): number | null | undefined {
 
 const IN_QUARTERS = new Set<Unit | null>(["cup", "pint", "quart", "l", "kg", "lb"]);
 
-/** The size of one nudge, in steps a cook would use: 25 g at 200 g, but 1 g at 5 g. */
+/** 25 g at a time around 200 g, but 1 g at a time around 5 g. */
 function stepSize(unit: Unit | null, amount: number): number {
   if (unit === "g" || unit === "ml") return amount > 100 ? 25 : amount > 20 ? 5 : 1;
   if (unit === "tsp" || unit === "tbsp") return amount > 1 ? 0.5 : 0.25;
   return IN_QUARTERS.has(unit) ? 0.25 : 1;
 }
 
-/** Moves to the next round amount up or down, and stops before zero. */
+/** The next round amount up or down. Never goes to zero. */
 export function stepAmount(amount: number | null, unit: string | null, by: 1 | -1): number | null {
   if (amount === null && by < 0) return null;
   const from = amount ?? 0;

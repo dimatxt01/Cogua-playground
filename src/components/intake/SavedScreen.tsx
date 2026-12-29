@@ -4,6 +4,7 @@ import { useState } from "react";
 import pasta from "@/images/pasta.webp";
 import { capitalise, formatMeasure, formatServings } from "@/intake/format";
 import type { SavedRecipe } from "@/intake/storage";
+import { IngredientRow } from "./IngredientRow";
 import { BottomBar, Button, Check } from "./ui";
 
 const yieldLine = ({ servings, makes }: SavedRecipe) =>
@@ -21,21 +22,15 @@ function asText(recipe: SavedRecipe): string {
   return [recipe.title, yieldLine(recipe), "", ...lines].filter((line) => line !== null).join("\n");
 }
 
-/** The only dish we have a photo of. Any other recipe goes without, because the wrong food looks worse than none. */
+/** We only have one dish photo, so other recipes are shown without one. */
 const isPasta = (recipe: SavedRecipe) =>
   /\b(?:pasta|spaghetti|linguine)\b/i.test(
     [recipe.title, ...recipe.items.map((item) => item.name)].join(" "),
   );
 
-export function SavedScreen({
-  recipe,
-  justSaved,
-  onAnother,
-}: {
-  recipe: SavedRecipe;
-  justSaved: boolean;
-  onAnother: () => void;
-}) {
+type Props = { recipe: SavedRecipe; justSaved: boolean; onAnother: () => void };
+
+export function SavedScreen({ recipe, justSaved, onAnother }: Props) {
   const [copied, setCopied] = useState(false);
   const line = yieldLine(recipe);
   const hasPhoto = isPasta(recipe);
@@ -70,15 +65,7 @@ export function SavedScreen({
               key={item.id}
               className="flex min-h-12 items-center justify-between gap-6 border-t border-line py-2 leading-snug"
             >
-              <span>
-                {capitalise(item.name)}
-                {item.note && item.amount !== null && (
-                  <span className="block text-base text-faint">{item.note}</span>
-                )}
-              </span>
-              <span className="shrink-0 text-right text-soft tabular-nums">
-                {formatMeasure(item) || capitalise(item.note ?? "any amount")}
-              </span>
+              <IngredientRow item={item} />
             </li>
           ))}
         </ul>

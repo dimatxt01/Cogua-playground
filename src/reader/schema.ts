@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** What the AI returns. The checker in check.ts decides whether to believe it. */
+/** The shape of the AI's answers. check.ts checks what is in them. */
 
 const quantity = {
   name: z.string(),

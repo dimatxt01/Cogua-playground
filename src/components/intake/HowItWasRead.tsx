@@ -3,7 +3,7 @@ import type { Attempt, Failure, RunLog } from "@/reader/run";
 import { capitalise } from "@/intake/format";
 import { REASONS } from "@/intake/reasons";
 
-/** The run log in plain words: what failed, what was tried and what it cost. */
+/** The run log for people: what failed, what was tried and what it cost. */
 export function HowItWasRead({ run }: { run: RunLog }) {
   return (
     <div>

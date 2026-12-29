@@ -1,4 +1,4 @@
-/** Every unit we accept, with the ways people write it. Anything else is not a unit. */
+/** Every unit we accept and how people write it. */
 const SPELLINGS = {
   tsp: ["tsp", "tsps", "teaspoon", "teaspoons"],
   tbsp: ["tbsp", "tbsps", "tbs", "tablespoon", "tablespoons"],

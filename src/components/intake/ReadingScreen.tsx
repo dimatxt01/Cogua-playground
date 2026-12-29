@@ -5,7 +5,7 @@ import { BottomBar, Button, PastedText } from "./ui";
 
 const count = (n: number) => `${n} ${n === 1 ? "ingredient" : "ingredients"}`;
 
-/** Only what has really happened. The line moves when a step is done, not on a timer. */
+/** The progress line shows finished steps. It is not a timer. */
 function describe(progress: Progress): {
   doing: string;
   what: string;

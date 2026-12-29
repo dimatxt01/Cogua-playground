@@ -31,12 +31,12 @@ export function saveRecipe(draft: Draft): SavedRecipe {
   try {
     localStorage.setItem(RECIPES, JSON.stringify([recipe, ...loadRecipes()].slice(0, 20)));
   } catch {
-    // Storage can be full or blocked. The recipe is still on screen to copy.
+    // Storage can be full or blocked. They can still copy the recipe from the screen.
   }
   return recipe;
 }
 
-/** Kept for this tab only. It goes to our server with each read and is never stored or logged there. */
+/** The key stays in this tab. Our server uses it for the read and never stores or logs it. */
 export const loadKey = () => sessionStorage.getItem(KEY);
 export const saveKey = (key: string) =>
   key ? sessionStorage.setItem(KEY, key) : sessionStorage.removeItem(KEY);

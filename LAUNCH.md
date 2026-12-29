@@ -1,28 +1,25 @@
-# 10,000 users in 4 weeks, one engineer
+# Launch plan: 10,000 users in 4 weeks, one engineer
 
-**Ship first: paste, review, save.** It's the whole promise, and it already works.
+I'd ship what's here: paste a recipe, check it, save it. Nothing new until that works for real people.
 
-| Week | What | Who gets it |
-|---|---|---|
-| 1 | Accounts, a real database, a daily limit per user, a daily AI budget with an off switch | Me and 20 friendly users |
-| 2 | Error alerts, 50 real recipes in the eval, fixes from what those users corrected | 200 |
-| 3 | Fix the top three reasons people edit or give up | 2,000 |
-| 4 | Only bugs and speed | 10,000 |
+**Week 1, about 20 people I know.** Accounts, a database, a daily limit per user, and a daily AI budget with an off switch. When it's off you can still type a recipe in, so the app keeps working.
 
-Each step opens only if the numbers below hold. The off switch leaves typing by hand working, so an AI outage is never an app outage.
+**Week 2, 200 people.** Error alerts, and 50 real recipes in the eval. This is the part I worry about most, real recipes will be messier than my six. Then fix whatever people correct the most.
 
-**Cut:** photo and link import, sharing, meal plans, native apps, a second AI provider. Photos come first after launch, because that's how grandma's recipes really arrive.
+**Week 3, 2,000 people.** Look at why people edit or give up, and fix the top three reasons.
 
-**How I know it's working**
+**Week 4, everyone.** Only bugs and speed.
 
-| Question | Number | Worry when |
-|---|---|---|
-| Does it save people work? | Pasted recipes that get saved | under 70% |
-| Is the AI quietly wrong? | Edits to fields the checker passed | over 3% |
-| Are we asking too much? | Questions per recipe | over 3 |
-| Is it quick? | Slowest 5% of reads | over 10 seconds |
-| Can we afford it? | AI cost per saved recipe | over $0.002 |
+If the numbers below look bad, I don't open the next step.
 
-The second row matters most. Those edits are mistakes nobody flagged, so each one becomes an eval case. The thresholds are starting guesses to reset after week 1.
+**What I'd cut:** photos and links, sharing, meal plans, native apps, a second AI provider. Photos would be first after launch, since a lot of family recipes are on paper.
 
-**Biggest risk:** real recipes are messier than my six. That's why week 2 is about collecting them, not adding features.
+**How I'd know it's working**
+
+- 70% of pasted recipes get saved
+- people change less than 3% of the fields the checker passed
+- 3 questions or fewer per recipe
+- 95% of reads finish in 10 seconds
+- AI costs less than $0.002 per saved recipe
+
+I'd look at the second one every day. It means the AI was wrong and we didn't notice, so each one goes into the eval. The numbers are guesses for now, I'd reset them after week 1.

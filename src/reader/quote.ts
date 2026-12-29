@@ -1,6 +1,6 @@
 export type Span = { start: number; end: number };
 
-/** Swaps lookalike characters one for one, so positions still line up with the original text. */
+/** Swaps curly quotes and long dashes for plain ones. One for one, so positions stay the same. */
 const fold = (text: string) =>
   text
     .replace(/[‘’]/g, "'")
@@ -25,7 +25,7 @@ function isCutShort(text: string, { start, end }: Span): boolean {
   );
 }
 
-/** Finds a quote in the recipe word for word. Only the spacing and quote style may differ. */
+/** Finds a quote in the recipe word for word. Only spacing and quote marks may differ. */
 export function findQuote(source: string, quote: string): Span | null {
   const words = fold(quote).trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;

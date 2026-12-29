@@ -1,9 +1,9 @@
 "use client";
 import { type ReactNode, useState } from "react";
-import { type Item, type Question, type ServingRange, vagueWord } from "@/intake/draft";
-import { capitalise, formatMeasure } from "@/intake/format";
+import { type Question, type ServingRange, vagueWord } from "@/intake/draft";
+import { capitalise, formatItem, formatMeasure } from "@/intake/format";
 import { REASONS } from "@/intake/reasons";
-import { Button, Minus, Plus } from "./ui";
+import { Button, StepButton } from "./ui";
 
 export type Answers = {
   keep: (id: string) => void;
@@ -15,10 +15,7 @@ export type Answers = {
   servings: (servings: ServingRange | null) => void;
 };
 
-const inWords = (measure: Pick<Item, "name" | "amount" | "unit">) =>
-  [formatMeasure(measure), measure.name].filter(Boolean).join(" ");
-
-/** One line for a question that is waiting its turn. The dot says it still needs a look. */
+/** A question that is not open yet, on one line. */
 export function WaitingQuestion({ question, onOpen }: { question: Question; onOpen: () => void }) {
   const [name, why] = waitingLine(question);
   return (
@@ -51,7 +48,10 @@ function waitingLine(question: Question): [name: string, why: string] {
   }
 }
 
-/** One question, answered with one tap. Lemon marks the likely answer. When we doubt it, or it is a matter of taste, both buttons look the same. */
+/**
+ * The question that is open. The yellow button is the likely answer. There is none for "confirm" and
+ * "choice", so we don't push people towards an amount we are not sure of.
+ */
 export function OpenQuestion({ question, answers }: { question: Question; answers: Answers }) {
   switch (question.kind) {
     case "amount": {
@@ -74,7 +74,7 @@ export function OpenQuestion({ question, answers }: { question: Question; answer
       const why = doubt ? `We’re not sure: ${REASONS[doubt.rule]}.` : undefined;
       if (doubt?.about === "alternative" && alternative) {
         return (
-          <Asked title={`Is “or ${inWords(alternative)}” right?`} quote={item.quote} why={why}>
+          <Asked title={`Is “or ${formatItem(alternative)}” right?`} quote={item.quote} why={why}>
             <Button look="outline" onClick={() => answers.keep(item.id)}>
               That’s right
             </Button>
@@ -85,7 +85,7 @@ export function OpenQuestion({ question, answers }: { question: Question; answer
         );
       }
       return (
-        <Asked title={`Is it ${inWords(item)}?`} quote={item.quote} why={why}>
+        <Asked title={`Is it ${formatItem(item)}?`} quote={item.quote} why={why}>
           <Button look="outline" onClick={() => answers.keep(item.id)}>
             That’s right
           </Button>
@@ -110,14 +110,12 @@ export function OpenQuestion({ question, answers }: { question: Question; answer
       const { item } = question;
       const other = item.alternative!;
       const sameName = other.name === item.name;
-      const label = sameName ? formatMeasure : inWords;
+      const label = sameName ? formatMeasure : formatItem;
+      const title = sameName
+        ? `How much ${item.name}?`
+        : `Which ${sharedName(item.name, other.name)}?`;
       return (
-        <Asked
-          title={
-            sameName ? `How much ${item.name}?` : `Which ${sharedName(item.name, other.name)}?`
-          }
-          quote={item.quote}
-        >
+        <Asked title={title} quote={item.quote}>
           <Button look="outline" onClick={() => answers.choose(item.id, "original")}>
             {label(item)}
           </Button>
@@ -130,62 +128,44 @@ export function OpenQuestion({ question, answers }: { question: Question; answer
   }
 }
 
-/** "garlic" and "jarred garlic" are both garlic. Two unrelated names are just "one". */
+/** The words both names have: "garlic" and "jarred garlic" give "garlic". Without any, "one". */
 function sharedName(a: string, b: string): string {
-  const second = new Set(b.toLowerCase().split(/\s+/));
-  return (
-    a
-      .split(/\s+/)
-      .filter((word) => second.has(word.toLowerCase()))
-      .join(" ") || "one"
-  );
+  const other = b.toLowerCase().split(/\s+/);
+  const shared = a.split(/\s+/).filter((word) => other.includes(word.toLowerCase()));
+  return shared.join(" ") || "one";
 }
 
-function ServingsQuestion({
-  makes,
-  onAnswer,
-}: {
-  makes: string | null;
-  onAnswer: (servings: ServingRange | null) => void;
-}) {
+type ServingsProps = { makes: string | null; onAnswer: (servings: ServingRange | null) => void };
+
+function ServingsQuestion({ makes, onAnswer }: ServingsProps) {
   const [count, setCount] = useState(4);
-  const step =
-    "grid h-14 w-13 place-items-center text-cream hover:text-lemon active:text-lemon disabled:text-edge";
+  const why = makes
+    ? `The recipe only says it makes ${makes.replace(/^makes\s+/i, "")}.`
+    : "The recipe doesn’t say.";
   return (
-    <Asked
-      title="How many people does it serve?"
-      why={
-        makes
-          ? `The recipe only says it makes ${makes.replace(/^makes\s+/i, "")}.`
-          : "The recipe doesn’t say."
-      }
-    >
+    <Asked title="How many people does it serve?" why={why}>
       <div className="col-span-2 -my-1 flex items-center justify-between">
         <div className="-ml-3.5 flex items-center" role="group" aria-label="Number of people">
-          <button
-            type="button"
-            className={step}
-            aria-label="Fewer people"
+          <StepButton
+            by={-1}
+            label="Fewer people"
+            className="h-14 w-13"
             disabled={count <= 1}
             onClick={() => setCount(count - 1)}
-          >
-            <Minus className="size-6" />
-          </button>
+          />
           <span
             aria-live="polite"
             className="headline min-w-16 text-center text-6xl leading-[1.2] tabular-nums"
           >
             {count}
           </span>
-          <button
-            type="button"
-            className={step}
-            aria-label="More people"
+          <StepButton
+            by={1}
+            label="More people"
+            className="h-14 w-13"
             disabled={count >= 100}
             onClick={() => setCount(count + 1)}
-          >
-            <Plus className="size-6" />
-          </button>
+          />
         </div>
         <Button onClick={() => onAnswer({ min: count, max: count })}>Confirm</Button>
       </div>
@@ -196,17 +176,9 @@ function ServingsQuestion({
   );
 }
 
-function Asked({
-  title,
-  quote,
-  why,
-  children,
-}: {
-  title: string;
-  quote?: string | null;
-  why?: string;
-  children: ReactNode;
-}) {
+type AskedProps = { title: string; quote?: string | null; why?: string; children: ReactNode };
+
+function Asked({ title, quote, why, children }: AskedProps) {
   return (
     <div className="animate-rise pt-4 pb-5">
       <h2 className="headline text-[1.75rem] leading-[1.2]">{title}</h2>

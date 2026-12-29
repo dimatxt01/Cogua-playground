@@ -1,7 +1,6 @@
 "use client";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Drawer } from "vaul";
-import { findQuote } from "@/reader/quote";
 
 const LOOKS = {
   primary:
@@ -12,11 +11,9 @@ const LOOKS = {
   link: "min-h-11 text-lg underline decoration-edge underline-offset-[0.3em] hover:text-cream active:text-cream",
 };
 
-export function Button({
-  look = "primary",
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof LOOKS }) {
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { look?: keyof typeof LOOKS };
+
+export function Button({ look = "primary", className = "", ...props }: ButtonProps) {
   return (
     <button
       type="button"
@@ -26,7 +23,7 @@ export function Button({
   );
 }
 
-/** Pinned to the bottom, where a thumb already is. Whatever scrolls behind it fades into the dark. */
+/** Stays at the bottom of the screen while the page scrolls behind it. */
 export function BottomBar({ children }: { children: ReactNode }) {
   return (
     <div className="sticky bottom-0 z-10 -mx-7 mt-auto grid gap-1 bg-night px-7 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-1.125rem_1.5rem_var(--color-night)]">
@@ -67,16 +64,10 @@ export function Sheet({ open, onClose, title, hideTitle = false, children }: She
   );
 }
 
-/** The recipe as pasted, fading into the dark at the top of a screen. */
-export function PastedText({
-  text,
-  className = "",
-  children,
-}: {
-  text: string;
-  className?: string;
-  children?: ReactNode;
-}) {
+type PastedTextProps = { text: string; className?: string; children?: ReactNode };
+
+/** The pasted recipe at the top of a screen, fading out towards the bottom. */
+export function PastedText({ text, className = "", children }: PastedTextProps) {
   return (
     <div className={`relative -mx-7 overflow-hidden px-7 pt-10 ${className}`}>
       <p className="break-words whitespace-pre-wrap">{text}</p>
@@ -86,22 +77,6 @@ export function PastedText({
         className="absolute inset-0 bg-linear-to-t from-night from-5% to-transparent to-65%"
       />
     </div>
-  );
-}
-
-/** The recipe as pasted, with the words an ingredient came from marked. */
-export function SourceText({ source, quote }: { source: string; quote?: string | null }) {
-  const span = quote ? findQuote(source, quote) : null;
-  return (
-    <p className="break-words whitespace-pre-wrap text-soft">
-      {span ? source.slice(0, span.start) : source}
-      {span && (
-        <mark className="rounded-[0.2em] bg-lemon px-0.5 text-night">
-          {source.slice(span.start, span.end)}
-        </mark>
-      )}
-      {span && source.slice(span.end)}
-    </p>
   );
 }
 
@@ -132,3 +107,20 @@ export const Key = icon(
     <path d="m9 11 7-7m-2.5 2.5 2 2" />
   </>,
 );
+
+type StepButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { by: 1 | -1; label: string };
+
+/** A plus or minus button. */
+export function StepButton({ by, label, className = "", ...props }: StepButtonProps) {
+  const Icon = by > 0 ? Plus : Minus;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={`grid shrink-0 place-items-center hover:text-lemon active:text-lemon disabled:text-edge ${className}`}
+      {...props}
+    >
+      <Icon className="size-6" />
+    </button>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { loadRecipes, type SavedRecipe } from "@/intake/storage";
-import { PLANTED_SAMPLE_ID } from "@/samples/planted";
+import { PLANTED_SAMPLE } from "@/samples/planted";
 import { SAMPLES } from "@/samples/recipes";
 import { Button, Chevron, Key, Sheet } from "./ui";
 
@@ -17,7 +17,7 @@ type Props = {
   onOpenSaved: (recipe: SavedRecipe) => void;
 };
 
-/** "Lemon garlic pasta" is just "pasta" here, so all three samples fit on one line. */
+/** "Lemon garlic pasta" becomes "pasta", so the three samples fit on one line. */
 const shortName = (label: string) => label.split(" ").at(-1)!.toLowerCase();
 
 export function AddScreen({
@@ -35,7 +35,6 @@ export function AddScreen({
   const [showSaved, setShowSaved] = useState(false);
   useEffect(() => setRecipes(loadRecipes()), []);
 
-  const planted = SAMPLES.find((sample) => sample.id === PLANTED_SAMPLE_ID)!;
   return (
     <>
       <div className="flex min-h-11 items-center justify-between pt-3">
@@ -65,7 +64,11 @@ export function AddScreen({
 
       <div className="mt-auto grid gap-2 pt-64 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {showPlantedDemo && (
-          <Button look="outline" className="bg-night/70" onClick={() => onPlanted(planted.text)}>
+          <Button
+            look="outline"
+            className="bg-night/70"
+            onClick={() => onPlanted(PLANTED_SAMPLE.text)}
+          >
             Demo: pasta with planted mistakes
           </Button>
         )}

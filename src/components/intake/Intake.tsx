@@ -25,7 +25,7 @@ type Screen =
   | { name: "review"; draft: Draft; isSavedResult: boolean }
   | { name: "saved"; recipe: SavedRecipe; justSaved: boolean };
 
-/** Real answers from an earlier eval run, so the samples still work without a key or a budget. */
+/** Results saved from an eval run, so the samples also work without a key. */
 function savedResultFor(text: string): ReadResult | null {
   const id = SAMPLES.find((sample) => sample.text === text.trim())?.id;
   return id ? ((savedResults as unknown as Record<string, ReadResult>)[id] ?? null) : null;
@@ -45,7 +45,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
   }, []);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    // Braces matter: newer browsers return a promise here, and React would call it as a cleanup.
+    // Keep the braces. scrollTo returns a promise in new browsers, and React would call it as cleanup.
     window.scrollTo(0, 0);
   }, [screen.name]);
 
@@ -75,7 +75,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
           isSavedResult: false,
         });
     } catch {
-      // Cancelled: the paste screen is already showing.
+      // Cancelled, so the paste screen is already showing.
     }
   }
 
@@ -91,7 +91,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
   }
 
   async function paste() {
-    // Ask first: browsers only hand over the clipboard straight after a tap.
+    // This has to run first. Browsers only allow it right after a tap.
     const copied = navigator.clipboard?.readText?.().catch(() => "");
     edit();
     const found = await copied;
@@ -102,7 +102,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
     saveKey(key);
     setOwnKey(key || null);
     setKeyOpen(false);
-    // They added the key because this read failed without it, so pick up where it stopped.
+    // They added a key because this read failed, so try it again.
     if (key && screen.name === "error") read(text, lastPlanted.current, key);
   }
 

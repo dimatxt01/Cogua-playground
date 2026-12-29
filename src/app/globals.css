@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* A still life in a dark kitchen: olive black, cream type, and lemon only on what to tap or look at next. */
+/* Lemon is only for what to tap or look at next. */
 @theme {
   --color-*: initial;
   --color-night: #1d201a;
@@ -72,8 +72,8 @@
   text-wrap: balance;
 }
 
-/* The recipe being read: a beam of light travels down the words, over and over, until the answer is in.
-   The beam moves down while its text moves up by the same amount, so the lit words stay where they are. */
+/* A band of light that moves down the recipe while it is read. The band goes down and the text inside it
+   goes up by the same amount, so the words stay in place. */
 @utility beam-room {
   container-type: size;
 }

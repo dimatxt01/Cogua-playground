@@ -1,6 +1,6 @@
 import type { Rule } from "@/reader/check";
 
-/** What each rule caught, in words for the person looking at it. */
+/** What each failed rule means, in words for the user. */
 export const REASONS: Record<Rule | "unreadable_answer", string> = {
   amount_is_number: "the amount wasn’t a number",
   amount_in_quote: "the amount didn’t match your text",

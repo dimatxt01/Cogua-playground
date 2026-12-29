@@ -13,7 +13,7 @@ export type ReadErrorCode =
 
 export class ReadError extends Error {
   readonly code: ReadErrorCode;
-  /** Calls already paid for when this went wrong, so their cost still gets logged. */
+  /** The calls made before this failed, so their cost still gets logged. */
   attempts: Attempt[] = [];
   constructor(code: ReadErrorCode, detail?: string) {
     super(detail ?? code);

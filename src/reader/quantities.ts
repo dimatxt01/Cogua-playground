@@ -65,13 +65,13 @@ function valueOf(groups: Record<string, string | undefined>): number {
   return 1 / 2;
 }
 
-/** Reads every number in the text, with the unit written straight after it if there is one. */
+/** Finds every number in the text, with the unit right after it if there is one. */
 export function quantitiesIn(text: string): Quantity[] {
   const found: Quantity[] = [];
   for (const match of text.matchAll(QUANTITY)) {
     const groups = match.groups!;
     const unit = groups.unit ? toUnit(groups.unit) : null;
-    // "a" and "an" only count as one when they measure something: "a pinch", not "a big pot".
+    // "a" counts as 1 in "a pinch" but not in "a big pot".
     if (groups.word && /^an?$/i.test(groups.word) && !unit) continue;
     found.push({
       value: valueOf(groups),

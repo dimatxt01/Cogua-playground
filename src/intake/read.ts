@@ -13,7 +13,7 @@ type Options = {
   onProgress: (progress: Progress) => void;
 };
 
-/** Calls the reader and reports real progress as it streams in. Throws only when cancelled. */
+/** Calls /api/read and passes on its progress. Only throws when cancelled. */
 export async function readRecipeText({
   text,
   planted,

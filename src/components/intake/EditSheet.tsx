@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import type { Item } from "@/intake/draft";
-import { formatAmount, formatMeasure, parseAmount, stepAmount } from "@/intake/format";
+import { formatAmount, formatItem, parseAmount, stepAmount } from "@/intake/format";
 import { toUnit, UNITS } from "@/reader/units";
-import { Button, Chevron, Minus, Plus, Sheet } from "./ui";
+import { Button, Chevron, Sheet, StepButton } from "./ui";
 
 type Fields = Pick<Item, "name" | "amount" | "unit" | "note">;
 type Props = {
@@ -34,15 +34,11 @@ export function EditSheet({ item, ...props }: Props) {
 }
 
 const ROW = "flex min-h-14 items-center justify-between gap-4 border-t border-line";
-const ROUND =
-  "grid size-15 shrink-0 place-items-center rounded-full border border-edge hover:border-lemon hover:text-lemon active:border-lemon active:text-lemon";
+const ROUND = "size-15 rounded-full border border-edge hover:border-lemon active:border-lemon";
 
-function EditForm({
-  item,
-  onSave,
-  onRemove,
-  onSwap,
-}: Omit<Props, "item" | "onClose"> & { item: Item | null }) {
+type FormProps = Omit<Props, "item" | "onClose"> & { item: Item | null };
+
+function EditForm({ item, onSave, onRemove, onSwap }: FormProps) {
   const [name, setName] = useState(item?.name ?? "");
   const [amount, setAmount] = useState(item?.amount ? formatAmount(item.amount) : "");
   const [unit, setUnit] = useState((item?.unit && toUnit(item.unit)) || "");
@@ -52,7 +48,7 @@ function EditForm({
   const value = parseAmount(amount);
   const badAmount = value === undefined;
   const badName = !name.trim();
-  const nudge = (by: 1 | -1) => {
+  const step = (by: 1 | -1) => {
     const next = stepAmount(value ?? null, unit || null, by);
     setAmount(next === null ? "" : formatAmount(next));
   };
@@ -63,13 +59,9 @@ function EditForm({
       onSubmit={(event) => {
         event.preventDefault();
         setTried(true);
-        if (!badName && !badAmount)
-          onSave({
-            name: name.trim(),
-            amount: value,
-            unit: unit || null,
-            note: note.trim() || null,
-          });
+        if (badName || badAmount) return;
+        const fields = { name: name.trim(), unit: unit || null, note: note.trim() || null };
+        onSave({ ...fields, amount: value });
       }}
     >
       <input
@@ -93,9 +85,7 @@ function EditForm({
       )}
 
       <div className="my-4 flex items-center justify-between gap-2">
-        <button type="button" className={ROUND} aria-label="Less" onClick={() => nudge(-1)}>
-          <Minus className="size-6" />
-        </button>
+        <StepButton by={-1} label="Less" className={ROUND} onClick={() => step(-1)} />
         <input
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
@@ -105,9 +95,7 @@ function EditForm({
           autoComplete="off"
           className="headline h-21 w-full min-w-0 bg-transparent text-center text-[4rem] leading-none"
         />
-        <button type="button" className={ROUND} aria-label="More" onClick={() => nudge(1)}>
-          <Plus className="size-6" />
-        </button>
+        <StepButton by={1} label="More" className={ROUND} onClick={() => step(1)} />
       </div>
       {tried && badAmount && (
         <p role="alert" className="mb-4 text-center text-tomato">
@@ -146,7 +134,7 @@ function EditForm({
       <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-line pt-1">
         {item?.alternative && (
           <Button look="link" onClick={onSwap}>
-            Use {[formatMeasure(item.alternative), item.alternative.name].filter(Boolean).join(" ")}
+            Use {formatItem(item.alternative)}
           </Button>
         )}
         {item && (

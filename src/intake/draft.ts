@@ -4,7 +4,7 @@ import { findQuote } from "@/reader/quote";
 import type { LeftOut } from "@/reader/schema";
 import type { ReadResult, RunLog } from "@/reader/run";
 
-/** The recipe while someone is reviewing it. Every change returns a new draft. */
+/** The recipe while someone reviews it. Every function here returns a new draft. */
 
 export type Measure = { name: string; amount: number | null; unit: string | null };
 export type Item = Measure & {
@@ -45,7 +45,7 @@ export function fromResult(source: string, result: ReadResult): Draft {
     items: result.ingredients.map((row) => {
       const { id, name, amount, unit, note, alternative, why } = row;
       const ask = row.state === "ok" ? null : why === "amount_is_vague" ? "amount" : "confirm";
-      // With the second option taken away nothing fails, so that option is the doubtful part.
+      // If the row passes without its second option, that option is what we doubt.
       const about =
         alternative && checkIngredient(source, { ...row, alternative: null }).length === 0
           ? "alternative"
@@ -81,7 +81,7 @@ export const blankDraft = (source: string): Draft => ({
   run: null,
 });
 
-/** Flagged things first, then what the recipe never said, then choices. Nothing else is asked. */
+/** Flagged items first, then missing servings, then choices. */
 export function questionsFor(draft: Draft): Question[] {
   return [
     ...draft.items.flatMap((item) =>
@@ -107,7 +107,7 @@ const patch = (draft: Draft, id: string, change: (item: Item) => Item): Draft =>
   items: draft.items.map((item) => (item.id === id ? change(item) : item)),
 });
 
-/** The writer's own word for the amount: "parmesan?? lots" gives "lots". */
+/** How the recipe put it: "parmesan?? lots" gives "lots". */
 export function vagueWord(item: Item): string | null {
   if (item.note) return item.note;
   const name = new Set(item.name.toLowerCase().split(/\s+/));

@@ -1,6 +1,6 @@
 export type Sample = { id: string; label: string; text: string };
 
-/** The three recipes from the brief, word for word. tests/samples.test.ts keeps them equal to evals/recipes. */
+/** The three recipes from the brief. A test checks they match evals/recipes. */
 export const SAMPLES: Sample[] = [
   {
     id: "1-chili",
