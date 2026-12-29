@@ -90,6 +90,12 @@ describe("found by the eval", () => {
     expect(rules(pasta, { name: "spaghetti", amount: 0.5, unit: "box", quote: "half a box of spaghetti (8oz)" })).toEqual(["exact_amount_given"]);
     expect(rules(pasta, { name: "spaghetti", amount: 8, unit: "oz", quote: "half a box of spaghetti (8oz)" })).toEqual([]);
   });
+  it("wants the alternative to say how it differs", () => {
+    const garlic = { name: "garlic", amount: 3, unit: "clove", quote: "3 cloves garlic or 1 1/2 tsp jarred" };
+    expect(rules(pasta, { ...garlic, alternative: { name: "garlic", amount: 1.5, unit: "tsp" } })).toEqual(["alternative_names_it"]);
+    const butter = { name: "butter", amount: 1, unit: "stick", quote: "1 stick butter or 1/2 cup" };
+    expect(rules("1 stick butter or 1/2 cup", { ...butter, alternative: { name: "butter", amount: 0.5, unit: "cup" } })).toEqual([]);
+  });
   it("notices a counted item that was skipped", () => {
     expect(findUnclaimedCounts(pasta, ["half a box of spaghetti (8oz)", "3 cloves garlic or 1 1/2 tsp jarred", "1/4 cup olive oil"])).toEqual([
       "1 lemon plus the juice",

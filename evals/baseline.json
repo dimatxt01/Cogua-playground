@@ -1,11 +1,11 @@
 {
   "model": "claude-haiku-5-5",
   "promptVersion": "bcc177e1",
-  "at": "2026-12-29T19:28:12.066Z",
+  "at": "2026-12-29T19:36:51.559Z",
   "runs": 5,
   "recipes": {
     "1-chili": {
-      "costUsd": 0.0006504,
+      "costUsd": 0.0006469000000000001,
       "wording": 1
     },
     "2-pancakes": {
@@ -13,7 +13,7 @@
       "wording": 1
     },
     "3-pasta": {
-      "costUsd": 0.0007933200000000001,
+      "costUsd": 0.0007349,
       "wording": 1
     },
     "4-cornbread": {

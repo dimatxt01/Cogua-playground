@@ -20,6 +20,7 @@ export type Rule =
   | "ruled_out"
   | "exact_amount_given"
   | "alternative_is_offered"
+  | "alternative_names_it"
   | "left_out_has_reason"
   | "servings_are_people"
   | "servings_in_recipe"
@@ -111,6 +112,12 @@ function unitAppears(quote: string, unit: string | null): boolean {
   return words(quote.replace(/\d+/g, " ")).some((word) => toUnit(word) === unit) || (unit === "fl oz" && /fl\.?\s*oz/i.test(quote));
 }
 
+/** What the writer calls the second option: "or 1 1/2 tsp jarred" gives "jarred". */
+function wordsAfterOr(quote: string): string {
+  const option = /\bor\b(.*)/is.exec(quote)?.[1]?.replace(/\bif\b.*/is, "") ?? "";
+  return words(option).filter((word) => !FILLER.has(word) && toUnit(word) === null && quantitiesIn(word).length === 0).join(" ");
+}
+
 export function checkIngredient(source: string, item: Ingredient): Problem[] {
   if (!findQuote(source, item.quote)) {
     return [ai("quote_in_recipe", `The quote "${item.quote}" is not in the recipe word for word. Copy it exactly, or remove the item if the recipe never mentions it.`)];
@@ -134,6 +141,10 @@ export function checkIngredient(source: string, item: Ingredient): Problem[] {
       problems.push(...checkMeasure(alternative, item.quote, "The alternative"));
       if (alternative.unit === null && item.unit !== null && alternative.name === item.name) {
         problems.push(ai("unit_matches", `The alternative is the same ingredient, so its unit should be "${item.unit}" too.`));
+      }
+      const difference = wordsAfterOr(item.quote);
+      if (alternative.name === item.name && difference) {
+        problems.push(ai("alternative_names_it", `The alternative is named just "${item.name}", but the quote calls it "${difference}". Include that in its name.`));
       }
     }
   }

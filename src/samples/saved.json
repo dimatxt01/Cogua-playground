@@ -83,23 +83,23 @@
     "missed": [],
     "leftOut": [],
     "run": {
-      "id": "99f80769-0fb6-461c-83c4-34be842139cd",
-      "at": "2026-12-29T19:28:03.564Z",
+      "id": "ca7df760-15ac-4c5e-860c-38c1c5e8f4bd",
+      "at": "2026-12-29T19:36:43.064Z",
       "model": "claude-haiku-5-5",
       "promptVersion": "bcc177e1",
       "attempts": [
         {
           "kind": "read",
-          "ms": 4018,
+          "ms": 3692,
           "inputTokens": 2020,
-          "outputTokens": 936,
-          "costUsd": 0.00067,
+          "outputTokens": 913,
+          "costUsd": 0.0006585,
           "failed": []
         }
       ],
       "needsLook": [],
-      "costUsd": 0.00067,
-      "ms": 4019
+      "costUsd": 0.0006585,
+      "ms": 3693
     }
   },
   "2-pancakes": {
@@ -183,14 +183,14 @@
       }
     ],
     "run": {
-      "id": "a0a35be1-081f-4fd4-8cc7-c36bac326f88",
-      "at": "2026-12-29T19:28:04.904Z",
+      "id": "d5e7efed-da41-4b77-96f0-def62317774b",
+      "at": "2026-12-29T19:36:44.765Z",
       "model": "claude-haiku-5-5",
       "promptVersion": "bcc177e1",
       "attempts": [
         {
           "kind": "read",
-          "ms": 1638,
+          "ms": 1700,
           "inputTokens": 1986,
           "outputTokens": 357,
           "costUsd": 0.0003771,
@@ -199,7 +199,7 @@
       ],
       "needsLook": [],
       "costUsd": 0.0003771,
-      "ms": 1639
+      "ms": 1700
     }
   },
   "3-pasta": {
@@ -262,7 +262,7 @@
         "unit": null,
         "note": "lots",
         "alternative": null,
-        "quote": "parmesan?? lots",
+        "quote": "parmesan?? lots.",
         "id": "row-4",
         "state": "needs_look",
         "why": "amount_is_vague"
@@ -276,29 +276,29 @@
       }
     ],
     "run": {
-      "id": "e9221560-f9fb-4550-b76b-5e0481f7dc88",
-      "at": "2026-12-29T19:28:08.897Z",
+      "id": "15171158-e1f7-48e7-a22b-ba676e10ef28",
+      "at": "2026-12-29T19:36:49.120Z",
       "model": "claude-haiku-5-5",
       "promptVersion": "bcc177e1",
       "attempts": [
         {
           "kind": "read",
-          "ms": 4025,
+          "ms": 4355,
           "inputTokens": 2016,
-          "outputTokens": 999,
-          "costUsd": 0.0007011000000000001,
+          "outputTokens": 1023,
+          "costUsd": 0.0007131,
           "failed": [
             {
               "item": "parmesan",
               "rule": "amount_is_vague",
-              "message": "The recipe gives no real amount: \"parmesan?? lots\".",
+              "message": "The recipe gives no real amount: \"parmesan?? lots.\".",
               "tried": {
                 "name": "parmesan",
                 "amount": null,
                 "unit": null,
                 "note": "lots",
                 "alternative": null,
-                "quote": "parmesan?? lots"
+                "quote": "parmesan?? lots."
               }
             }
           ]
@@ -307,8 +307,8 @@
       "needsLook": [
         "parmesan"
       ],
-      "costUsd": 0.0007011000000000001,
-      "ms": 4025
+      "costUsd": 0.0007131,
+      "ms": 4355
     }
   }
 }

@@ -19,20 +19,23 @@ function toReadError(error: unknown): unknown {
 }
 
 /** The only place that talks to the AI. */
-export function askClaude(apiKey: string | undefined, model: string): Ask {
+export function askClaude(apiKey: string | undefined, model: string, signal?: AbortSignal): Ask {
   if (!apiKey) throw new ReadError("no_key");
   const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS, maxRetries: 1 });
 
   return async ({ system, message, schema }) => {
     const started = performance.now();
     const response = await client.messages
-      .create({
-        model,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        system,
-        messages: [{ role: "user", content: message }],
-        output_config: { effort: "low", format: zodOutputFormat(schema) },
-      })
+      .create(
+        {
+          model,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          system,
+          messages: [{ role: "user", content: message }],
+          output_config: { effort: "low", format: zodOutputFormat(schema) },
+        },
+        { signal },
+      )
       .catch((error: unknown) => {
         throw toReadError(error);
       });

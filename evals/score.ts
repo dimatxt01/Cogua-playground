@@ -54,6 +54,7 @@ export function score(expected: Expected, result: ReadResult): Check[] {
     const flagged = got.state === "needs_look";
     add("must", want.name, "amount", measure(want), measure(got), flagged);
     add("must", want.name, "alternative", measure(want.alternative), measure(got.alternative), flagged);
+    if (want.alternative) add("wording", want.name, "alternative name", want.alternative.name, show(got.alternative?.name).toLowerCase());
     add("must", want.name, "needs a look", String(expected.needsLook.includes(want.name)), String(flagged), flagged);
     add("wording", want.name, "name", want.name, got.name.toLowerCase());
     add("wording", want.name, "note", show(want.note), show(got.note), flagged, words(show(want.note)).join() === words(show(got.note)).join());

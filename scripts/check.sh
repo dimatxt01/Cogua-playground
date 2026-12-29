@@ -10,6 +10,7 @@ run() { "${@:2}" >"$out/$1" 2>&1 && echo "pass  $1" || { echo "FAIL  $1"; cat "$
 pids=()
 run types npx tsc --noEmit & pids+=($!)
 run tests npx vitest run & pids+=($!)
+run build npx next build & pids+=($!)
 failed=0
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed

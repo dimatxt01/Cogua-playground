@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* White enamel cookware: a cool white body, a cobalt rim, and butter only where someone needs to look. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-enamel: #f3f6fb;
+  --color-ink: #14234d;
+  --color-soft: #56648c;
+  --color-line: #d5deef;
+  --color-cobalt: #1f42b0;
+  --color-cobalt-deep: #17338c;
+  --color-cobalt-wash: #e6ecfa;
+  --color-butter: #ffd65c;
+  --color-butter-wash: #fff3cd;
+  --color-herb: #24704f;
+  --color-tomato: #b92f24;
+
+  --font-sans: var(--font-familjen), system-ui, sans-serif;
+  --font-quote: var(--font-newsreader), Georgia, serif;
+
+  --radius-plate: 1.75rem;
+  --radius-control: 0.875rem;
+}
+
+@layer base {
+  body {
+    @apply bg-enamel font-sans text-ink antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 2px; }
+  ::selection { background: var(--color-butter); }
+}
+
+@utility rim {
+  border: 3px solid var(--color-cobalt);
+  border-radius: var(--radius-plate);
+  background: var(--color-white);
+}
+
+@utility quoted {
+  font-family: var(--font-quote);
+  font-style: italic;
+}
+
+/* The recipe being read: a highlighter moves across the words, over and over, until the answer is in. */
+@utility read-word {
+  border-radius: 0.2em;
+  animation: read-word var(--sweep) linear infinite;
+  animation-delay: var(--at);
+}
+@keyframes read-word {
+  0%, 14%, 100% { background-color: transparent; }
+  5% { background-color: var(--color-butter); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .read-word { animation: none; }
+}
