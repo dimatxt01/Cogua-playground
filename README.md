@@ -54,7 +54,8 @@ Same result for about a fifteenth of the price. 100,000 recipes would cost about
 - Six recipes is a small eval. I'd grow it from real corrections: every edit a user makes is a labelled mistake.
 - The checker can't catch a wrong reading that agrees with the text, such as a choice the AI didn't notice.
 - The per-visitor limit is per server instance. The workspace limit is the real stop.
-- Recipes are saved in the browser. No accounts, photos or links yet.
+- Screenshots are next. I'd turn the picture into text and have the user confirm it first, because the checker needs real text to check against.
+- Recipes are saved in the browser. No accounts or links yet.
 
 **AI tools:** Claude Code to plan, build and test. Claude Haiku 5.5 inside the app.
 
