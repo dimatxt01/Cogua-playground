@@ -227,3 +227,75 @@ describe("limits and logging", () => {
     });
   });
 });
+
+describe("text the first answer skipped", () => {
+  const chili = "1 tbsp chili powder (2 if you like it hot). Serves 6.";
+  const plain: Ingredient = {
+    name: "chili powder",
+    amount: 1,
+    unit: "tbsp",
+    note: null,
+    alternative: null,
+    quote: "1 tbsp chili powder",
+  };
+  const withChoice: Ingredient = {
+    ...plain,
+    alternative: { name: "chili powder", amount: 2, unit: "tbsp" },
+    quote: "1 tbsp chili powder (2 if you like it hot)",
+  };
+  const servings = { min: 6, max: 6, quote: "Serves 6" };
+  const readChili = (ask: Ask) => readRecipe(chili, { ask, model: "claude-haiku-5-5" });
+
+  it("notices a choice that was dropped, and takes the fuller row instead of listing it twice", async () => {
+    const ai = script(first({ servings, ingredients: [plain] }), { fixes: [fix(1, [withChoice])] });
+    const result = await readChili(ai.ask);
+    expect(ai.sent[1]).toContain("2 if you like it hot");
+    expect(result.ingredients).toHaveLength(1);
+    expect(result.ingredients[0]).toMatchObject({ state: "ok", alternative: { amount: 2 } });
+    expect(result.missed).toEqual([]);
+  });
+
+  it("does not list a row twice when the AI sends back one it already had", async () => {
+    const same = { fixes: [fix(1, [plain])] };
+    const result = await readChili(
+      script(first({ servings, ingredients: [plain] }), same, same).ask,
+    );
+    expect(result.ingredients).toHaveLength(1);
+    expect(result.missed.map((entry) => entry.quote)).toEqual(["2 if you like it hot"]);
+  });
+
+  it("takes servings from a fix", async () => {
+    const fixed = { fixes: [{ ...fix(1, []), servings }] };
+    const ai = script(first({ servings: null, ingredients: [withChoice] }), fixed);
+    expect((await readChili(ai.ask)).servings).toEqual(servings);
+  });
+
+  it("logs servings it could not settle", async () => {
+    const wrong = { ...servings, max: 9 };
+    const again = { fixes: [{ ...fix(1, []), servings: wrong }] };
+    const ai = script(first({ servings: wrong, ingredients: [withChoice] }), again, again);
+    const result = await readChili(ai.ask);
+    expect(result.servings).toBeNull();
+    expect(result.run.needsLook).toEqual(["servings"]);
+  });
+
+  it("asks about 25 things at most, however many there are", async () => {
+    const ham = Array.from({ length: 700 }, (_, i) => `${i + 3} ham`).join(" ");
+    const ai = script(first({ servings, ingredients: [withChoice] }), { fixes: [] }, { fixes: [] });
+    await readRecipe(`${chili} ${ham}`, { ask: ai.ask, model: "claude-haiku-5-5" });
+    expect(ai.sent[1]).toContain("Problem 25");
+    expect(ai.sent[1]).not.toContain("Problem 26");
+  });
+});
+
+it("lists something that was left out once, even when a fix repeats it", async () => {
+  const source = "2 slices bread. heavy cream but i cut it. Serves 1.";
+  const quote = "heavy cream but i cut it";
+  const cream = { ...butter, name: "heavy cream", amount: null, unit: null, quote };
+  const leftOut = [{ name: "heavy cream", quote }];
+  const answer = first({ ingredients: [bread, cream], leftOut });
+  const ai = script(answer, { fixes: [{ ...fix(1, []), leftOut }] });
+  const result = await readRecipe(source, { ask: ai.ask, model: "claude-haiku-5-5" });
+  expect(result.ingredients.map((row) => row.name)).toEqual(["bread"]);
+  expect(result.leftOut).toEqual(leftOut);
+});

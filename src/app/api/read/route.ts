@@ -4,7 +4,7 @@ import { askClaude } from "@/reader/claude";
 import { asReadError, type ReadErrorCode } from "@/reader/errors";
 import { modelFromEnv } from "@/reader/model";
 import { type Progress, type ReadResult, readRecipe } from "@/reader/run";
-import { PLANTED_ANSWER, PLANTED_SAMPLE } from "@/samples/planted";
+import { keepOneMistake, PLANTED_ANSWER, PLANTED_SAMPLE } from "@/samples/planted";
 import { allowRead } from "./limit";
 
 export const maxDuration = 60;
@@ -27,8 +27,9 @@ export async function POST(request: Request): Promise<Response> {
   const read = (onProgress: (progress: Progress) => void) => {
     const ask = askClaude(ownKey || process.env.ANTHROPIC_API_KEY, model, request.signal);
     const isDemo = body.data?.planted && text === PLANTED_SAMPLE.text;
-    const plantedAnswer = isDemo ? PLANTED_ANSWER : undefined;
-    return readRecipe(text, { ask, model, onProgress, plantedAnswer });
+    if (!isDemo) return readRecipe(text, { ask, model, onProgress });
+    const demo = { ask: keepOneMistake(ask), plantedAnswer: PLANTED_ANSWER };
+    return readRecipe(text, { ...demo, model, onProgress });
   };
 
   const encoder = new TextEncoder();
@@ -63,7 +64,9 @@ function logRead({ status, run }: ReadResult): void {
 
 function logFailure(error: unknown, model: string, cancelled: boolean): void {
   const event = cancelled ? "recipe_read_cancelled" : "recipe_read_failed";
-  const { code, message: detail, attempts } = asReadError(error);
+  const { code, message, attempts, cause } = asReadError(error);
+  // With a cause it is something we did not expect, so log where it came from.
+  const detail = !cancelled && cause instanceof Error ? cause.stack : message;
   const costUsd = attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0);
   console.error(JSON.stringify({ event, code, detail, model, costUsd, attempts }));
 }

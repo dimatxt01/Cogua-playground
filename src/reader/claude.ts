@@ -12,12 +12,12 @@ const API_URL = "https://api.anthropic.com";
 /** Every AI call goes through here. */
 export function askClaude(apiKey: string | undefined, model: string, signal?: AbortSignal): Ask {
   if (!apiKey) throw new ReadError("no_key");
-  const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS });
+  const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS, maxRetries: 0 });
 
   return async ({ mayResend, system, message, schema }) => {
     const started = performance.now();
-    const response = await client.messages
-      .create(
+    const send = () =>
+      client.messages.create(
         {
           model,
           max_tokens: MAX_OUTPUT_TOKENS,
@@ -25,8 +25,13 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
           messages: [{ role: "user", content: message }],
           output_config: { effort: "low", format: zodOutputFormat(schema) },
         },
-        { signal, maxRetries: mayResend ? 1 : 0 },
-      )
+        { signal },
+      );
+    const response = await send()
+      .catch((error: unknown) => {
+        if (mayResend && isUnanswered(error)) return send();
+        throw error;
+      })
       .catch((error: unknown) => {
         throw explain(error);
       });
@@ -44,6 +49,10 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
     };
   };
 }
+
+/** A timeout or a server error. Not "busy", because then we could be told to wait a minute. */
+const isUnanswered = (error: unknown) =>
+  error instanceof Anthropic.APIConnectionError || error instanceof Anthropic.InternalServerError;
 
 /** Turns an SDK error into one the app has a screen for. A cancelled call stays as it is. */
 function explain(error: unknown): unknown {

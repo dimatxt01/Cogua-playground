@@ -43,6 +43,11 @@ const OFFERS_A_CHOICE =
 const SAYS_LEFT_OUT =
   /\b(?:not|no|never|don'?t|without|skip\w*|omit\w*|cut|remov\w*|drop\w*|left|leave|instead|used to|original(?:ly)?)\b/i;
 const FEEDS_PEOPLE = /\b(?:serv(?:es?|ings?)|feeds|people|persons|portions?)\b/i;
+/** What comes before the number in "Serves 4", "feeds about six" and "Servings: 4". */
+const BEFORE_SERVINGS =
+  /\b(?:serves|feeds|servings:|portions:)\s*(?:(?:about|around|roughly|up to)\s+)?$/i;
+/** What comes after the number in "4 servings" and "6 people". */
+const AFTER_SERVINGS = /^\s*(?:servings|portions|people)\b/i;
 const CONTAINERS = new Set<Unit>(["can", "jar", "box", "packet"]);
 const EXACT_UNITS = new Set<Unit>(["g", "kg", "oz", "lb", "ml", "l", "fl oz"]);
 
@@ -196,7 +201,7 @@ export function checkLeftOut(source: string, { name, quote }: LeftOut): Problem[
 
 export function checkServings(source: string, servings: Servings | null): Problem[] {
   if (!servings) {
-    const written = /\b(?:serves|feeds)\s+\d[^.,;\n]*/i.exec(source)?.[0];
+    const written = servingsIn(source);
     if (!written) return [];
     const message = `The recipe says "${written}", but servings is empty.`;
     return [forAi("servings_skipped", message)];
@@ -217,4 +222,15 @@ export function checkServings(source: string, servings: Servings | null): Proble
   if (isWritten(min) && isWritten(max) && min <= max) return [];
   const message = `Servings ${min} to ${max} does not match the quote "${quote}".`;
   return [forAi("servings_in_recipe", message)];
+}
+
+/** The words that say how many it serves, such as "Serves 6-8". */
+function servingsIn(source: string): string | null {
+  for (const { start, end } of quantitiesIn(source)) {
+    const before = BEFORE_SERVINGS.exec(source.slice(Math.max(0, start - 30), start))?.[0];
+    if (before === undefined && !AFTER_SERVINGS.test(source.slice(end, end + 20))) continue;
+    const rest = /^[^.,;\n]*/.exec(source.slice(end))![0];
+    return source.slice(start - (before?.length ?? 0), end) + rest;
+  }
+  return null;
 }

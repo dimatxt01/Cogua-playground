@@ -4,7 +4,9 @@ Turns a messy recipe into a clean list of ingredients. Claude Haiku reads the te
 
 Live: https://recipe-reader-lovat.vercel.app
 
-Add `?demo=checker` to the link and you get an extra button. It starts from an answer with mistakes I planted, so you can watch the checker catch them.
+To see the checker work, add `?demo=checker` to the link and tap the extra button. It starts from an answer with mistakes I planted. Claude fixes most of them, but I put one back after every retry, so you also see it give up and ask you.
+
+It happens without planting too. Paste `Omelette. baker's dozen eggs, 1 tbsp butter, salt to taste. Serves 6.` The AI usually says 13, but the text never does, so after two retries the app asks.
 
 ## Run it
 
@@ -25,6 +27,7 @@ npm run eval -- --model claude-sonnet-5-6   # try another model
 npm run eval -- --plant                     # start from a wrong answer, watch it get fixed
 npm test                                    # no AI, free
 scripts/check.sh                            # tests, types and build
+npm run format                              # Prettier
 ```
 
 `RECIPE_MODEL` sets the model. If it's empty, or a model I have no price for, it uses Haiku. On Vercel, set `ANTHROPIC_API_KEY` and `RECIPE_MODEL` in the project settings.
@@ -32,12 +35,12 @@ scripts/check.sh                            # tests, types and build
 ## How it works
 
 1. Claude returns every ingredient with a name, an amount, a unit, an alternative if there is one, and the exact words it came from.
-2. The checker compares that with the recipe. The words have to be there, the number has to be in those words with the right unit next to it, and no amount in the recipe can be left over.
+2. The checker compares that with the recipe. The words have to be there, and the number has to be in those words with the right unit next to it. An amount that no ingredient uses counts as skipped.
 3. Only what failed goes back to Claude, together with the error. Two retries max. If it's still wrong, it goes to "needs a look".
 
 On the review screen those come first, one question at a time. Everything that's fine is folded up.
 
-Every run logs what failed, what the AI answered, tokens and cost. That's in the server log, and in `logs/runs.jsonl` for evals. In the app, "How this was read" shows a shorter version.
+Every run logs what failed, what the AI had answered, tokens and cost. In the app it's under "How this was read". It also goes to the server log, or to `logs/runs.jsonl` for evals.
 
 ## Where things are
 
@@ -61,7 +64,7 @@ To add a recipe to the eval, put the text in `evals/recipes/<name>.txt`, the rig
 
 ## Cost
 
-About $0.0006 per recipe with Haiku. The most expensive one I saw was $0.0011. Sonnet got the same answers right for about $0.009, so I stayed with Haiku.
+About $0.0006 per recipe with Haiku. With both retries the most I saw was $0.0016. Sonnet got the same answers right for about $0.009, so I stayed with Haiku.
 
 To cap the spend:
 
@@ -84,6 +87,7 @@ Next I'd add a daily limit per user and a daily budget for the whole app. When i
 
 - 6 recipes is a small eval. I'd grow it from what people correct in the app.
 - If the AI misses a choice but quotes the whole line ("3 cloves garlic or 1 1/2 tsp jarred"), the checker lets it through. It only notices when the quote stops before the second option.
+- The checker can't tell which number is whose if the AI puts two ingredients in one quote. And if a recipe says "1 tsp salt" twice, for the dough and the sauce, it takes the second one for a repeat.
 - No photos or screenshots. I'd turn them into text first and let you fix that text, because the checker needs something to compare with.
 - Recipes are saved in your browser, the last 20. No accounts yet.
 

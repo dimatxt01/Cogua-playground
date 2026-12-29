@@ -1,4 +1,4 @@
-import type { Draft, Item, ServingRange } from "./draft";
+import { type Draft, type Item, newId, type ServingRange } from "./draft";
 
 export type SavedRecipe = {
   id: string;
@@ -25,7 +25,7 @@ export function loadRecipes(): SavedRecipe[] {
 export function saveRecipe(draft: Draft): { recipe: SavedRecipe; saved: boolean } {
   const { title, servings, makes, items } = draft;
   const recipe: SavedRecipe = {
-    id: crypto.randomUUID(),
+    id: newId(),
     title: title.trim(),
     servings,
     makes,

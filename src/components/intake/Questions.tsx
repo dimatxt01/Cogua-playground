@@ -44,7 +44,7 @@ function waitingLine(question: Question): [name: string, why: string] {
     case "missed":
       return [question.quote, "Not in the list"];
     case "servings":
-      return ["Serves", "Not in the recipe"];
+      return ["Serves", "Not found"];
   }
 }
 
@@ -140,8 +140,8 @@ type ServingsProps = { makes: string | null; onAnswer: (servings: ServingRange |
 function ServingsQuestion({ makes, onAnswer }: ServingsProps) {
   const [count, setCount] = useState(4);
   const why = makes
-    ? `The recipe only says it makes ${withoutMakes(makes)}.`
-    : "The recipe doesn’t say.";
+    ? `We only found that it makes ${withoutMakes(makes)}.`
+    : "We couldn’t find it in your recipe.";
   return (
     <Asked title="How many people does it serve?" why={why}>
       <div className="col-span-2 -my-1 flex items-center justify-between">

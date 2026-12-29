@@ -10,6 +10,8 @@ describe("one and many are the same ingredient", () => {
     ["4 tomatoes", "tomato"],
     ["2 peaches", "peach"],
     ["2 glasses wine", "glass"],
+    ["2 bay leaves", "bay leaf"],
+    ["3 dried chilies", "dried chili"],
   ])("%s mentions %s", (text, name) => {
     expect(mentions(text, name)).toBe(true);
   });

@@ -40,9 +40,15 @@ export function applyFixes(
 
   const ingredients = answer.ingredients.flatMap((row, i) => replacements.get(i) ?? [row]);
   for (const row of newRows) {
-    if (!ingredients.some((item) => isDuplicate(source, item, row))) ingredients.push(row);
+    const at = ingredients.findIndex((item) => isDuplicate(source, item, row));
+    if (at < 0) ingredients.push(row);
+    // "1 tbsp chili powder" came back with the "(2 if you like it hot)" it had missed.
+    else if (quotesMore(source, row.quote, ingredients[at]!.quote)) ingredients[at] = row;
   }
-  const leftOut = answer.leftOut.filter((_, i) => !settledLeftOut.has(i)).concat(newLeftOut);
+  const leftOut = answer.leftOut.filter((_, i) => !settledLeftOut.has(i));
+  for (const item of newLeftOut) {
+    if (!leftOut.some((other) => isDuplicate(source, other, item))) leftOut.push(item);
+  }
   return { ...answer, servings, ingredients, leftOut };
 }
 
@@ -76,6 +82,14 @@ function isSameItem(source: string, a: Quoted, b: Quoted): boolean {
 function isDuplicate(source: string, a: Quoted, b: Quoted): boolean {
   const sameName = nameWords(a.name).join(" ") === nameWords(b.name).join(" ");
   return sameName && quotesOverlap(source, a.quote, b.quote);
+}
+
+/** True when quote a has all of quote b in it, and something more. */
+function quotesMore(source: string, a: string, b: string): boolean {
+  const [outer, inner] = [findQuote(source, a), findQuote(source, b)];
+  if (!outer || !inner) return false;
+  const isLonger = outer.end - outer.start > inner.end - inner.start;
+  return isLonger && outer.start <= inner.start && outer.end >= inner.end;
 }
 
 function quotesOverlap(source: string, a: string, b: string): boolean {

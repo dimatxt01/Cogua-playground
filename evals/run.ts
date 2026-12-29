@@ -15,6 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { parseArgs } from "node:util";
 import { askClaude } from "../src/reader/claude";
 import { knownModels } from "../src/reader/cost";
+import { asReadError } from "../src/reader/errors";
 import { modelFromEnv } from "../src/reader/model";
 import { PROMPT_VERSION } from "../src/reader/prompt";
 import { readRecipe } from "../src/reader/run";
@@ -61,7 +62,9 @@ const jobs = ids.flatMap((id) => Array.from({ length: runs }, (_, i) => ({ id, r
 
 console.log(`\nModel ${model}, prompt ${PROMPT_VERSION}, ${runs} run${runs > 1 ? "s" : ""} each`);
 mkdirSync("logs", { recursive: true });
-const scored = await runAll(jobs, AT_ONCE, readAndScore);
+const reads = await runAll(jobs, AT_ONCE, readAndScore);
+const scored = reads.filter((read) => read !== null);
+if (scored.length === 0) fail("\nNo recipe could be read.\n");
 
 for (const read of scored) printRead(read, runs);
 const passed = printSummary(scored, performance.now() - started);
@@ -70,6 +73,8 @@ if (!flags.plant && existsSync(BASELINE)) {
   printComparison(recipes, JSON.parse(readFileSync(BASELINE, "utf8")) as Baseline);
 }
 
+if (scored.length < reads.length)
+  fail(`\nFailed: ${reads.length - scored.length} reads gave no result.\n`);
 if (!passed) fail("\nFailed: a must-pass check is wrong. Don't ship this model or prompt.\n");
 if (flags["save-baseline"]) {
   const at = new Date().toISOString();
@@ -80,14 +85,25 @@ if (flags["save-samples"]) {
   save(SAVED_SAMPLES, Object.fromEntries(samples.map(({ id, result }) => [id, result])));
 }
 
-async function readAndScore({ id, run }: { id: string; run: number }): Promise<Scored> {
+/** null when the read failed. It is still logged, because it may have cost something. */
+async function readAndScore({ id, run }: { id: string; run: number }): Promise<Scored | null> {
   const text = readFileSync(`evals/recipes/${id}.txt`, "utf8").trim();
   const expected = JSON.parse(readFileSync(`evals/expected/${id}.json`, "utf8")) as Expected;
   const plantedAnswer = flags.plant ? PLANTED_ANSWER : undefined;
-  const result = await readRecipe(text, { ask, model, plantedAnswer });
-  // Logged right away, so a later read that fails doesn't lose the ones already paid for.
-  appendFileSync("logs/runs.jsonl", `${JSON.stringify({ recipe: id, ...result.run })}\n`);
-  return { id, run, result, checks: score(expected, result) };
+  try {
+    const result = await readRecipe(text, { ask, model, plantedAnswer });
+    log({ recipe: id, ...result.run });
+    return { id, run, result, checks: score(expected, result) };
+  } catch (error) {
+    const { message, attempts } = asReadError(error);
+    log({ recipe: id, model, error: message, attempts });
+    console.error(`${id}  run ${run}: no result, ${message}`);
+    return null;
+  }
+}
+
+function log(entry: object): void {
+  appendFileSync("logs/runs.jsonl", `${JSON.stringify(entry)}\n`);
 }
 
 /** Runs a few jobs at a time and returns the results in the original order. */

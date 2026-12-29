@@ -4,7 +4,7 @@ import { findQuote } from "@/reader/quote";
 import type { ReadResult, Row, RunLog } from "@/reader/run";
 import type { LeftOut, Measure } from "@/reader/schema";
 
-/** The recipe while someone reviews it. Every function here returns a new draft. */
+/** The recipe while someone reviews it. Functions that change it return a new draft. */
 
 export type Item = Measure & {
   id: string;
@@ -162,8 +162,11 @@ export const removeItem = (draft: Draft, id: string): Draft => ({
   items: draft.items.filter((item) => item.id !== id),
 });
 
+/** Not crypto.randomUUID, which is missing when a phone opens the dev server over plain http. */
+export const newId = () => `${Date.now()}-${Math.random()}`;
+
 const newItem = (fields: Partial<Item>): Item => ({
-  id: crypto.randomUUID(),
+  id: newId(),
   name: "",
   amount: null,
   unit: null,

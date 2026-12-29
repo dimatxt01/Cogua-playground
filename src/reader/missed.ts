@@ -17,8 +17,8 @@ const COUNTS_SOMETHING_ELSE = new RegExp(
     String.raw`in(?:ch(?:es)?)?\b|cm\b`,
     // "50%", '9"', "step 1.", or nothing after it
     String.raw`["%\-–—.,;:!?)]|$`,
-    // "2 to 3", "9 x 13", "2 at a time", "2 more", "2 if you like it hot", "2 of the eggs"
-    String.raw`to\b|x\b|(?:at a )?times?\b|more\b|for\b|if\b|(?:of )?the\b`,
+    // "2 to 3", "9 x 13", "2 at a time", "2 more", "2 for later", "2 of the eggs"
+    String.raw`to\b|x\b|(?:at a )?times?\b|more\b|for\b|(?:of )?the\b`,
     // "4 people"
     String.raw`people\b|servings?\b|portions?\b`,
   ].join("|")})`,

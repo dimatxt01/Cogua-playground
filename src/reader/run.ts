@@ -4,7 +4,7 @@ import { costOf, type Usage } from "./cost";
 import { asReadError, ReadError } from "./errors";
 import { applyFixes, notIngredientsIn } from "./fixes";
 import { firstMessage, matchFixes, PROMPT_VERSION, retryMessage, SYSTEM } from "./prompt";
-import { answerFor, findRejected, nameFor, type Rejected } from "./rejected";
+import { answerFor, findRejected, nameFor, type Rejected, type Tried } from "./rejected";
 import { NOT_A_RECIPE, toRecipe } from "./result";
 import {
   type FirstRead,
@@ -41,8 +41,8 @@ export type Failure = {
   item: string;
   rule: Rule | "unreadable_answer" | "no_answer";
   message: string;
-  /** What the AI answered. */
-  tried: unknown;
+  /** The part of the answer that failed. null when it was skipped or there was no answer. */
+  tried: Tried;
 };
 export type Attempt = {
   kind: "read" | "retry";
@@ -125,8 +125,11 @@ export async function readRecipe(
     }
 
     const recipe = toRecipe(source, answer, rejected);
-    const flagged = recipe.ingredients.filter((row) => row.state === "needs_look");
-    const needsLook = [...flagged.map((row) => row.name), ...recipe.missed.map((m) => m.quote)];
+    const needsLook = [
+      ...recipe.ingredients.filter((row) => row.state === "needs_look").map((row) => row.name),
+      ...recipe.missed.map((entry) => entry.quote),
+      ...(rejected.some((entry) => entry.kind === "servings") ? ["servings"] : []),
+    ];
     return { ...recipe, run: calls.log(needsLook) };
   } catch (error) {
     // A failed or cancelled read can cost money too, so the error carries the calls made so far.

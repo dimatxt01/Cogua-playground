@@ -1,4 +1,5 @@
-import type { FirstRead } from "@/reader/schema";
+import type { Ask } from "@/reader/run";
+import { type FirstRead, RetrySchema } from "@/reader/schema";
 import { SAMPLES } from "./recipes";
 
 /**
@@ -59,3 +60,21 @@ export const PLANTED_ANSWER: FirstRead = {
   ],
   leftOut: [],
 };
+
+/**
+ * The calls are still real, but "8 box" of spaghetti is put back into every fix. That way the demo also
+ * shows what happens when the AI is still wrong after two retries.
+ */
+export const keepOneMistake =
+  (ask: Ask): Ask =>
+  async (request) => {
+    const reply = await ask(request);
+    const { data } = RetrySchema.safeParse(reply.data);
+    if (!data) return reply;
+    const mistake = PLANTED_ANSWER.ingredients.find(({ name }) => name === "spaghetti")!;
+    const fixes = data.fixes.map((fix) => ({
+      ...fix,
+      ingredients: fix.ingredients.map((row) => (row.name.includes("spaghetti") ? mistake : row)),
+    }));
+    return { ...reply, data: { fixes } };
+  };

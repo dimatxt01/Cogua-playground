@@ -35,16 +35,24 @@ const message = (over: object = {}) =>
 const badKey = () =>
   Response.json({ type: "error", error: { type: "authentication_error" } }, { status: 401 });
 
-let sent: { url: string; model: string }[];
+const serverError = (status: number, headers = {}) =>
+  Response.json({ type: "error", error: { type: "api_error" } }, { status, headers });
+
+let sent: { url: string; model: string; key: string | null }[];
 function reply(...responses: Response[]) {
   vi.stubGlobal("fetch", async (url: string | URL, init: RequestInit) => {
-    sent.push({ url: String(url), model: JSON.parse(String(init.body)).model });
+    const key = new Headers(init.headers).get("authorization");
+    sent.push({ url: String(url), model: JSON.parse(String(init.body)).model, key });
     return responses.shift()!;
   });
 }
-async function post(body: object): Promise<{ type: string; [field: string]: unknown }> {
+async function post(
+  body: object,
+  headers: Record<string, string> = {},
+): Promise<{ type: string; [field: string]: unknown }> {
   const request = new Request("http://test/api/read", {
     method: "POST",
+    headers,
     body: JSON.stringify(body),
   });
   const lines = (await (await POST(request)).text()).trim().split("\n");
@@ -72,7 +80,11 @@ describe("POST /api/read", () => {
     const event = await post({ text: "2 slices bread" });
     expect(event).toMatchObject({ type: "result", result: { title: "Toast" } });
     expect(sent).toEqual([
-      { url: "https://api.anthropic.com/v1/messages", model: "claude-sonnet-5-6" },
+      {
+        url: "https://api.anthropic.com/v1/messages",
+        model: "claude-sonnet-5-6",
+        key: "Bearer test-key",
+      },
     ]);
     expect(JSON.parse(logged[0]!)).toMatchObject({
       event: "recipe_read",
@@ -106,5 +118,52 @@ describe("POST /api/read", () => {
     reply();
     expect(await post({ text: "2 slices bread" })).toEqual({ type: "error", code: "no_key" });
     expect(sent).toEqual([]);
+  });
+});
+
+describe("when Anthropic does not answer", () => {
+  const text = "2 slices bread";
+
+  it("sends the first call again once", async () => {
+    reply(serverError(500), message());
+    expect(await post({ text })).toMatchObject({ type: "result" });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("does not send later calls again, so the read ends in time", async () => {
+    reply(message({ stop_reason: "max_tokens" }), serverError(500), message());
+    expect(await post({ text })).toEqual({ type: "error", code: "down" });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("says it is busy right away, however long Anthropic asks to wait", async () => {
+    reply(serverError(429, { "retry-after": "50" }), message());
+    expect(await post({ text })).toEqual({ type: "error", code: "busy" });
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("who pays and how much", () => {
+  const from = (visitor: string) => ({ "x-forwarded-for": visitor });
+
+  it("refuses text over 6,000 characters without calling the AI", async () => {
+    reply();
+    expect(await post({ text: "a".repeat(6001) })).toEqual({ type: "error", code: "too_long" });
+    expect(sent).toEqual([]);
+  });
+
+  it("allows 10 reads a minute per visitor, and no limit on their own key", async () => {
+    reply(...Array.from({ length: 12 }, () => message()));
+    const read = (headers: Record<string, string>) => post({ text: "2 slices bread" }, headers);
+    for (let i = 0; i < 10; i++) expect((await read(from("1.1.1.1"))).type).toBe("result");
+    expect(await read(from("1.1.1.1"))).toEqual({ type: "error", code: "busy" });
+    expect((await read(from("2.2.2.2"))).type).toBe("result");
+    expect((await read({ ...from("1.1.1.1"), "x-anthropic-key": "their-key" })).type).toBe(
+      "result",
+    );
+    expect(sent.map((call) => call.key)).toEqual([
+      ...Array(11).fill("Bearer test-key"),
+      "Bearer their-key",
+    ]);
   });
 });

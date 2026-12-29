@@ -17,7 +17,7 @@ const COPY: Record<ErrorReason, { title: string; body: string; main: "retry" | "
   },
   unreadable: {
     title: "That one came out garbled",
-    body: "We tried three times. A second go often works.",
+    body: "We couldn’t use the answer we got. A second go often works.",
     main: "retry",
   },
   empty: { title: "There’s nothing to read yet", body: "Paste a recipe first.", main: "edit" },

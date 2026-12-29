@@ -26,9 +26,22 @@ export const words = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [
 
 export const keyWords = (text: string) => words(text).filter((word) => !FILLER.has(word));
 
+const IRREGULAR = new Map([
+  ["leaves", "leaf"],
+  ["loaves", "loaf"],
+  ["halves", "half"],
+  ["chilies", "chili"],
+  ["chillies", "chilli"],
+  ["cookies", "cookie"],
+  ["brownies", "brownie"],
+  ["smoothies", "smoothie"],
+  ["veggies", "veggie"],
+  ["pies", "pie"],
+]);
+
 export const singular = (word: string) =>
+  IRREGULAR.get(word) ??
   word
-    .replace(/^(cook|brown|smooth|vegg|p)ies$/, "$1ie")
     .replace(/ies$/, "y")
     .replace(/(ss|x|z|ch|sh|o)es$/, "$1")
     .replace(/([^s])s$/, "$1");

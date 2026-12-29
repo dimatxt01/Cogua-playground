@@ -38,6 +38,18 @@ describe("saving a recipe", () => {
   });
 });
 
+it("shows no saved recipes, instead of failing, when the browser blocks storage", () => {
+  vi.stubGlobal("localStorage", { getItem: blocked });
+  expect(loadRecipes()).toEqual([]);
+});
+
+it("can save on plain http, where crypto.randomUUID is missing", () => {
+  vi.stubGlobal("localStorage", memory());
+  vi.stubGlobal("crypto", {});
+  const [one, two] = [saveRecipe(draft("Soup")), saveRecipe(draft("Pie"))];
+  expect(one.recipe.id).not.toBe(two.recipe.id);
+});
+
 it("still opens the app when the browser blocks storage", () => {
   vi.stubGlobal("sessionStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
   expect(loadKey()).toBeNull();

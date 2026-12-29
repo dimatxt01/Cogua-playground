@@ -33,6 +33,8 @@ const WORDS: Record<string, number> = {
 
 /** One line per way of writing a number. Longer forms come first, so "1 1/2" isn't read as 1. */
 const NUMBER = [
+  // "half a dozen", "half dozen", "a half dozen"
+  String.raw`\b(?<halfDozen>(?:a\s+)?half\s+(?:a\s+)?dozen)\b`,
   // "1 and a half", "two and a half"
   String.raw`(?<andHalf>(?:\d+|\b(?:one|two|three|four|five|six))[ \t]+and[ \t]+a[ \t]+half)\b`,
   // "1 1/2", "1-1/2", "1 and 1/2"
@@ -61,7 +63,8 @@ function divide(text: string): number {
 }
 
 function valueOf(groups: Record<string, string | undefined>): number {
-  const { andHalf, mixed, fraction, vulgar, thousands, decimal, half, word } = groups;
+  const { halfDozen, andHalf, mixed, fraction, vulgar, thousands, decimal, half, word } = groups;
+  if (halfDozen) return 6;
   if (andHalf) {
     const whole = andHalf.split(/\s/)[0]!.toLowerCase();
     return (WORDS[whole] ?? Number(whole)) + 1 / 2;

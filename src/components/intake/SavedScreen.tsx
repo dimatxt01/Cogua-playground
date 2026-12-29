@@ -31,6 +31,14 @@ type Props = { recipe: SavedRecipe; outcome: SaveOutcome | null; onAnother: () =
 
 export function SavedScreen({ recipe, outcome, onAnother }: Props) {
   const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(asText(recipe));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
   const line = yieldLine(recipe);
   const hasPhoto = isPasta(recipe);
   return (
@@ -76,16 +84,7 @@ export function SavedScreen({ recipe, outcome, onAnother }: Props) {
       </div>
       <BottomBar>
         <div className="grid grid-cols-[auto_1fr] gap-2.5">
-          <Button
-            look="outline"
-            className="px-5"
-            onClick={() =>
-              navigator.clipboard.writeText(asText(recipe)).then(
-                () => setCopied(true),
-                () => setCopied(false),
-              )
-            }
-          >
+          <Button look="outline" className="px-5" onClick={copy}>
             {copied ? "Copied" : "Copy"}
           </Button>
           <Button onClick={onAnother}>Add another recipe</Button>

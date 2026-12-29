@@ -10,7 +10,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
+    "format": "npx prettier@3 --write \"{src,evals,tests}/**/*.{ts,tsx,css}\"",
     "test": "vitest run",
     "eval": "tsx evals/run.ts"
   },

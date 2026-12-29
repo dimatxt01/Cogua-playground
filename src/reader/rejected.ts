@@ -7,7 +7,7 @@ import {
   type Problem,
 } from "./check";
 import { quantitiesIn } from "./quantities";
-import type { FirstRead } from "./schema";
+import type { FirstRead, Ingredient, LeftOut, Servings } from "./schema";
 
 /** One thing in the AI's answer that failed a check. index points into the answer's own lists. */
 export type Rejected =
@@ -48,9 +48,14 @@ export function findRejected(
 
 function missedText(quote: string): Rejected {
   const hasUnit = quantitiesIn(quote).some((quantity) => quantity.unit !== null);
-  const message = hasUnit
-    ? `"${quote}" has an amount, but no ingredient uses it. Add it if it is an ingredient.`
-    : `"${quote}" has a number, but no ingredient uses it. Add it if it is an ingredient. If not, leave the fix empty.`;
+  const what = hasUnit ? "an amount" : "a number";
+  const message = [
+    `"${quote}" has ${what}, but no ingredient uses it. Add it if it is an ingredient.`,
+    "If it is another option for one you listed, return that whole ingredient again, with the alternative and a quote that covers both.",
+    hasUnit ? "" : "If it is neither, leave the fix empty.",
+  ]
+    .join(" ")
+    .trim();
   return {
     kind: "missed",
     quote,
@@ -59,10 +64,13 @@ function missedText(quote: string): Rejected {
   };
 }
 
+/** The part of an answer that was rejected. null when the AI skipped it. */
+export type Tried = Ingredient | { leftOut: LeftOut } | { servings: Servings | null } | null;
+
 /** What the AI answered for this item, to send back with the error. */
-export function answerFor(answer: FirstRead, entry: Rejected): unknown {
-  if (entry.kind === "ingredient") return answer.ingredients[entry.index];
-  if (entry.kind === "leftOut") return { leftOut: answer.leftOut[entry.index] };
+export function answerFor(answer: FirstRead, entry: Rejected): Tried {
+  if (entry.kind === "ingredient") return answer.ingredients[entry.index]!;
+  if (entry.kind === "leftOut") return { leftOut: answer.leftOut[entry.index]! };
   if (entry.kind === "servings") return { servings: answer.servings };
   return null;
 }
