@@ -1,0 +1,15 @@
+{
+  "title": "Grandma's Chili",
+  "servings": { "min": 6, "max": 8 },
+  "makes": null,
+  "ingredients": [
+    { "name": "ground beef", "amount": 2, "unit": "lb", "note": null, "alternative": null },
+    { "name": "onion", "amount": 1, "unit": null, "note": "diced", "alternative": null },
+    { "name": "kidney beans", "amount": 1, "unit": "can", "note": "15 oz, drained", "alternative": null },
+    { "name": "chili powder", "amount": 1, "unit": "tbsp", "note": null, "alternative": { "name": "chili powder", "amount": 2, "unit": "tbsp" } },
+    { "name": "crushed tomatoes", "amount": 1, "unit": "can", "note": null, "alternative": null },
+    { "name": "salt", "amount": null, "unit": null, "note": "to taste", "alternative": null }
+  ],
+  "needsLook": [],
+  "leftOut": []
+}

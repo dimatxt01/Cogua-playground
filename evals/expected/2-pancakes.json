@@ -1,0 +1,15 @@
+{
+  "title": "Pancakes",
+  "servings": null,
+  "makes": "about 12 pancakes",
+  "ingredients": [
+    { "name": "flour", "amount": 200, "unit": "g", "note": null, "alternative": null },
+    { "name": "eggs", "amount": 2, "unit": null, "note": null, "alternative": null },
+    { "name": "milk", "amount": 300, "unit": "ml", "note": null, "alternative": null },
+    { "name": "sugar", "amount": 1, "unit": "tbsp", "note": null, "alternative": null },
+    { "name": "baking powder", "amount": 1, "unit": "tsp", "note": null, "alternative": null },
+    { "name": "salt", "amount": 1, "unit": "pinch", "note": null, "alternative": null }
+  ],
+  "needsLook": [],
+  "leftOut": ["soda"]
+}
