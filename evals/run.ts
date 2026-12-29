@@ -60,11 +60,8 @@ const ids = flags.plant ? [PLANTED_SAMPLE_ID] : flags.all ? [...BRIEF, ...EXTRA]
 const jobs = ids.flatMap((id) => Array.from({ length: runs }, (_, i) => ({ id, run: i + 1 })));
 
 console.log(`\nModel ${model}, prompt ${PROMPT_VERSION}, ${runs} run${runs > 1 ? "s" : ""} each`);
-const scored = await runAll(jobs, AT_ONCE, readAndScore);
-
 mkdirSync("logs", { recursive: true });
-const logLines = scored.map(({ id, result }) => JSON.stringify({ recipe: id, ...result.run }));
-appendFileSync("logs/runs.jsonl", `${logLines.join("\n")}\n`);
+const scored = await runAll(jobs, AT_ONCE, readAndScore);
 
 for (const read of scored) printRead(read, runs);
 const passed = printSummary(scored, performance.now() - started);
@@ -88,6 +85,8 @@ async function readAndScore({ id, run }: { id: string; run: number }): Promise<S
   const expected = JSON.parse(readFileSync(`evals/expected/${id}.json`, "utf8")) as Expected;
   const plantedAnswer = flags.plant ? PLANTED_ANSWER : undefined;
   const result = await readRecipe(text, { ask, model, plantedAnswer });
+  // Logged right away, so a later read that fails doesn't lose the ones already paid for.
+  appendFileSync("logs/runs.jsonl", `${JSON.stringify({ recipe: id, ...result.run })}\n`);
   return { id, run, result, checks: score(expected, result) };
 }
 

@@ -23,8 +23,8 @@ export async function POST(request: Request): Promise<Response> {
   const visitor = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (!ownKey && !allowRead(visitor)) return refuse("busy", 429);
 
+  const model = modelFromEnv();
   const read = (onProgress: (progress: Progress) => void) => {
-    const model = modelFromEnv();
     const ask = askClaude(ownKey || process.env.ANTHROPIC_API_KEY, model, request.signal);
     const planted = body.data?.planted && text === PLANTED_SAMPLE.text;
     return readRecipe(text, {
@@ -47,7 +47,7 @@ export async function POST(request: Request): Promise<Response> {
         logRead(result);
         send({ type: "result", result });
       } catch (error) {
-        logFailure(error, request.signal.aborted);
+        logFailure(error, model, request.signal.aborted);
         send({ type: "error", code: error instanceof ReadError ? error.code : "down" });
       }
       if (!request.signal.aborted) controller.close();
@@ -65,11 +65,11 @@ function logRead({ status, run }: ReadResult): void {
   console.log(JSON.stringify({ event: "recipe_read", status, ...run }));
 }
 
-function logFailure(error: unknown, cancelled: boolean): void {
+function logFailure(error: unknown, model: string, cancelled: boolean): void {
   const event = cancelled ? "recipe_read_cancelled" : "recipe_read_failed";
   const code = error instanceof ReadError ? error.code : "down";
   const detail = error instanceof Error ? error.message : "unknown";
   const attempts = error instanceof ReadError ? error.attempts : [];
   const costUsd = attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0);
-  console.error(JSON.stringify({ event, code, detail, costUsd, attempts }));
+  console.error(JSON.stringify({ event, code, detail, model, costUsd, attempts }));
 }

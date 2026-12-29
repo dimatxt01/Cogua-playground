@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ReadError } from "@/reader/errors";
 import type { Ask } from "@/reader/run";
 import { MAX_RETRIES, readRecipe } from "@/reader/run";
 import type { FirstRead, Ingredient, Retry } from "@/reader/schema";
@@ -160,5 +161,69 @@ describe("readRecipe", () => {
     const ai = script(first({ isRecipe: false, title: null, servings: null, ingredients: [] }));
     expect((await read(ai.ask)).status).toBe("not_a_recipe");
     expect(ai.sent).toHaveLength(1);
+  });
+});
+
+describe("limits and logging", () => {
+  afterEach(() => vi.useRealTimers());
+  const badButter = first({ ingredients: [bread, { ...butter, unit: "knob" }, jam] });
+
+  it("does not start another call when there is no time left to finish it", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const ai = script(null, null, null);
+    const slow: Ask = (request) => {
+      vi.advanceTimersByTime(40_000);
+      return ai.ask(request);
+    };
+    await expect(read(slow)).rejects.toMatchObject({ code: "unreadable" });
+    expect(ai.sent).toHaveLength(1);
+  });
+
+  it("lets only the first call be sent again, so the later ones fit in the time limit", async () => {
+    const ai = script(null, badButter, { fixes: [fix(1, [butter])] });
+    const mayResend: boolean[] = [];
+    await read((request) => {
+      mayResend.push(request.mayResend);
+      return ai.ask(request);
+    });
+    expect(mayResend).toEqual([true, false, false]);
+  });
+
+  it("keeps what was spent when the person cancels during a retry", async () => {
+    const ai = script(badButter);
+    const cancelled: Ask = (request) => {
+      if (ai.sent.length === 1) throw new Error("Request was aborted.");
+      return ai.ask(request);
+    };
+    const error = await read(cancelled).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "down", message: "Request was aborted." });
+    expect((error as ReadError).attempts.map((attempt) => attempt.costUsd)).toEqual([0.0006]);
+  });
+
+  it("tells a retry nobody answered apart from an answer we could not use", async () => {
+    const ai = script(badButter);
+    const busy: Ask = (request) => {
+      if (ai.sent.length === 1) throw new ReadError("busy");
+      return ai.ask(request);
+    };
+    const result = await read(busy);
+    expect(result.run.attempts[1]!.failed.map((f) => f.rule)).toEqual([
+      "no_answer",
+      "unit_is_real",
+      "amount_is_vague",
+    ]);
+  });
+
+  it("writes units one way, so nobody sees 1 cups", async () => {
+    const alternative = { name: "margarine", amount: 2, unit: "tablespoons" };
+    const quote = "1 tablespoon butter or 2 tablespoons margarine";
+    const spelledOut = { ...butter, unit: "tablespoons", alternative, quote };
+    const ai = script(first({ servings: null, ingredients: [spelledOut] }));
+    const result = await readRecipe(quote, { ask: ai.ask, model: "claude-haiku-5-5" });
+    expect(result.ingredients[0]).toMatchObject({
+      state: "ok",
+      unit: "tbsp",
+      alternative: { unit: "tbsp" },
+    });
   });
 });

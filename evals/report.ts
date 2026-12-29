@@ -8,7 +8,7 @@ export type Baseline = {
   promptVersion: string;
   at: string;
   runs: number;
-  recipes: Record<string, { costUsd: number; wording: number }>;
+  recipes: Record<string, { costUsd: number; wording: number | null }>;
 };
 
 const mark = (pass: boolean) => (pass ? "\x1b[32m✓\x1b[0m" : "\x1b[31m✗\x1b[0m");
@@ -16,8 +16,11 @@ const dim = (text: string) => `\x1b[2m${text}\x1b[0m`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const mean = (values: number[]) =>
   values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
-const wordingShare = (checks: Check[]) =>
-  mean(checks.filter((check) => check.level === "wording").map((check) => Number(check.pass)));
+/** null when there is no wording to compare, as in a text that is not a recipe. */
+function wordingShare(checks: Check[]): number | null {
+  const wording = checks.filter((check) => check.level === "wording");
+  return wording.length > 0 ? mean(wording.map((check) => Number(check.pass))) : null;
+}
 
 /** Prints one read. With several runs, items that passed are left out to keep it short. */
 export function printRead({ id, run, result, checks }: Scored, runs: number): void {
@@ -27,8 +30,7 @@ export function printRead({ id, run, result, checks }: Scored, runs: number): vo
     const wrong = itemChecks.filter((check) => !check.pass);
     const passed = !wrong.some((check) => check.level === "must");
     if (runs > 1 && passed) continue;
-    const row = result.ingredients.find(({ name }) => name.toLowerCase() === item);
-    const flag = row?.state === "needs_look" ? "  (needs a look)" : "";
+    const flag = itemChecks.some((check) => check.flagged) ? "  (needs a look)" : "";
     console.log(`  ${mark(passed)} ${item}${flag}`);
     for (const check of wrong) {
       console.log(
@@ -70,7 +72,8 @@ export function printSummary(scored: Scored[], ms: number): boolean {
     `  ${mark(wrong.length === 0)} must pass    ${must.length - wrong.length} of ${must.length}`,
   );
   console.log(`  ${mark(notFlagged === 0)} wrong and not flagged  ${notFlagged}`);
-  console.log(`    wording      ${Math.round(wordingShare(checks) * 100)}% match`);
+  const wording = wordingShare(checks);
+  if (wording !== null) console.log(`    wording      ${Math.round(wording * 100)}% match`);
   console.log(
     `    cost         ${formatCost(total)} total, ${perRecipe} per recipe, ${calls} AI calls for ${scored.length} reads`,
   );
@@ -96,7 +99,7 @@ export function printComparison(recipes: Baseline["recipes"], baseline: Baseline
   const shared = Object.keys(recipes).filter((id) => baseline.recipes[id]);
   if (shared.length === 0) return;
   const average = (from: Baseline["recipes"], field: "costUsd" | "wording") =>
-    mean(shared.map((id) => from[id]![field]));
+    mean(shared.map((id) => from[id]![field]).filter((value) => value !== null));
   const cost = average(recipes, "costUsd") / average(baseline.recipes, "costUsd");
   const points = Math.round(
     (average(recipes, "wording") - average(baseline.recipes, "wording")) * 100,

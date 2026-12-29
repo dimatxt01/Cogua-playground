@@ -28,9 +28,11 @@ const isPasta = (recipe: SavedRecipe) =>
     [recipe.title, ...recipe.items.map((item) => item.name)].join(" "),
   );
 
-type Props = { recipe: SavedRecipe; justSaved: boolean; onAnother: () => void };
+export type SaveOutcome = "saved" | "not_saved";
+/** outcome is null when an already saved recipe was opened from the list. */
+type Props = { recipe: SavedRecipe; outcome: SaveOutcome | null; onAnother: () => void };
 
-export function SavedScreen({ recipe, justSaved, onAnother }: Props) {
+export function SavedScreen({ recipe, outcome, onAnother }: Props) {
   const [copied, setCopied] = useState(false);
   const line = yieldLine(recipe);
   const hasPhoto = isPasta(recipe);
@@ -51,7 +53,12 @@ export function SavedScreen({ recipe, justSaved, onAnother }: Props) {
         </div>
       )}
       <div className={`relative ${hasPhoto ? "" : "pt-14"}`}>
-        {justSaved && (
+        {outcome === "not_saved" && (
+          <p role="alert" className="mb-1 text-tomato">
+            This browser wouldn’t save it. Copy it before you leave.
+          </p>
+        )}
+        {outcome === "saved" && (
           <p role="status" className="mb-1 flex items-center gap-2 text-soft">
             <Check className="size-5 text-lemon" />
             Saved on this device

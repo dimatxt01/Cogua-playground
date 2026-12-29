@@ -28,8 +28,9 @@ export const keyWords = (text: string) => words(text).filter((word) => !FILLER.h
 
 export const singular = (word: string) =>
   word
+    .replace(/^(cook|brown|smooth|vegg|p)ies$/, "$1ie")
     .replace(/ies$/, "y")
-    .replace(/(s|x|z|ch|sh|o)es$/, "$1")
+    .replace(/(ss|x|z|ch|sh|o)es$/, "$1")
     .replace(/([^s])s$/, "$1");
 
 /** The words that identify an ingredient: "fresh tomatoes" gives ["tomato"]. */

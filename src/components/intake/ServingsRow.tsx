@@ -27,7 +27,7 @@ export function ServingsRow({ servings, onChange }: Props) {
       <span aria-live="polite" className="text-xl font-medium tabular-nums">
         Serves {formatServings(servings)}
       </span>
-      <span className="-mr-3.5 flex">
+      <span className="-mr-3 flex">
         <StepButton
           by={-1}
           label="Fewer servings"

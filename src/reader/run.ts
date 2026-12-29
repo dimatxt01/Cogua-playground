@@ -13,17 +13,19 @@ import {
   RetrySchema,
   type Servings,
 } from "./schema";
+import { toUnit } from "./units";
 
-/** One read plus two retries, so a recipe never costs more than three AI calls. */
+/** So at most three answers per recipe: the first one and two retries. */
 export const MAX_RETRIES = 2;
-/** No new retries after this. The route has to answer within 60 seconds. */
-const RETRY_UNTIL_MS = 36_000;
+/** No new calls after this. One can take 18 seconds, and the route has to answer within 60. */
+const LAST_CALL_AFTER_MS = 36_000;
 /** Keeps the retry message small on a bad read. The rest is flagged for the user. */
 const MAX_FIXES_PER_RETRY = 25;
 
 /** Sends one message to the AI. The real one is askClaude in extract.ts, and tests pass a fake. */
 export type Ask = (request: {
-  kind: Attempt["kind"];
+  /** Whether to send it once more if nobody answers. That doubles how long it can take. */
+  mayResend: boolean;
   system: string;
   message: string;
   schema: z.ZodType;
@@ -36,7 +38,7 @@ export type Ask = (request: {
 
 export type Failure = {
   item: string;
-  rule: Rule | "unreadable_answer";
+  rule: Rule | "unreadable_answer" | "no_answer";
   message: string;
   /** What the AI answered. */
   tried: unknown;
@@ -93,14 +95,26 @@ export async function readRecipe(
 ): Promise<ReadResult> {
   const started = performance.now();
   const attempts: Attempt[] = [];
+  const canCallAgain = () =>
+    attempts.length <= MAX_RETRIES && performance.now() - started < LAST_CALL_AFTER_MS;
 
   async function call<T>(kind: Attempt["kind"], message: string, schema: z.ZodType<T>) {
-    const reply = await ask({ kind, system: SYSTEM, message, schema });
+    const reply = await ask({
+      mayResend: attempts.length === 0,
+      system: SYSTEM,
+      message,
+      schema,
+    });
     const parsed = schema.safeParse(reply.data);
     const costUsd = costOf(model, reply.usage);
     const attempt: Attempt = { kind, ms: reply.ms, ...reply.usage, costUsd, failed: [] };
     if (!parsed.success) {
-      attempt.failed.push(noAnswer("whole answer", `Unusable answer (${reply.stopReason})`));
+      attempt.failed.push({
+        item: "whole answer",
+        rule: "unreadable_answer",
+        message: `Unusable answer (${reply.stopReason})`,
+        tried: null,
+      });
     }
     attempts.push(attempt);
     return { answer: parsed.data ?? null, attempt };
@@ -111,11 +125,21 @@ export async function readRecipe(
       attempts.push({ kind: "read", ...NO_CALL, failed: [], planted: true });
       return structuredClone(plantedAnswer);
     }
-    while (attempts.length <= MAX_RETRIES) {
+    while (canCallAgain()) {
       const { answer } = await call("read", firstMessage(source), FirstReadSchema);
       if (answer) return answer;
     }
     throw new ReadError("unreadable");
+  }
+
+  /** A failed or cancelled read can cost money too, so the error carries the calls made so far. */
+  function fail(error: unknown): never {
+    const failure =
+      error instanceof ReadError
+        ? error
+        : new ReadError("down", error instanceof Error ? error.message : String(error));
+    failure.attempts = attempts;
+    throw failure;
   }
 
   const runLog = (needsLook: string[]): RunLog => ({
@@ -130,11 +154,7 @@ export async function readRecipe(
   });
 
   onProgress?.({ step: "reading" });
-  const answer = await firstRead().catch((error: unknown) => {
-    // Failed reads can cost money too, so pass on what was spent for the log.
-    if (error instanceof ReadError) error.attempts = attempts;
-    throw error;
-  });
+  const answer = await firstRead().catch(fail);
   if (!answer.isRecipe || answer.ingredients.length === 0) return notARecipe(runLog([]));
 
   onProgress?.({ step: "checking", found: answer.ingredients.length });
@@ -142,7 +162,7 @@ export async function readRecipe(
   let rejected = findRejected(source, answer, notIngredients);
   attempts.at(-1)!.failed = toFailures(answer, rejected);
 
-  while (attempts.length <= MAX_RETRIES && performance.now() - started < RETRY_UNTIL_MS) {
+  while (canCallAgain()) {
     const asked = rejected
       .filter(({ problems }) => problems.some(({ who }) => who === "ai"))
       .slice(0, MAX_FIXES_PER_RETRY);
@@ -159,13 +179,17 @@ export async function readRecipe(
       })),
     );
     const retry = await call("retry", message, RetrySchema).catch((error: unknown) => {
-      if (error instanceof ReadError) return error;
-      throw error;
+      return error instanceof ReadError ? error : fail(error);
     });
     if (retry instanceof ReadError) {
       // Keep the first read. Whatever it got wrong is flagged below.
       const failed = [
-        noAnswer("retry", `No answer (${retry.code})`),
+        {
+          item: "retry",
+          rule: "no_answer" as const,
+          message: `No answer (${retry.code})`,
+          tried: null,
+        },
         ...toFailures(answer, rejected),
       ];
       attempts.push({ kind: "retry", ...NO_CALL, failed });
@@ -223,7 +247,8 @@ function flagRejected(
     servings,
     makes: answer.makes && findQuote(source, answer.makes) ? answer.makes : null,
     ingredients: answer.ingredients.map((item, i) => ({
-      ...item,
+      ...inOurUnits(item),
+      alternative: item.alternative && inOurUnits(item.alternative),
       id: `row-${i}`,
       state: brokenRules.has(i) ? "needs_look" : "ok",
       why: brokenRules.get(i) ?? null,
@@ -232,6 +257,12 @@ function flagRejected(
     leftOut: answer.leftOut.filter((_, i) => !doubtfulLeftOut.has(i)),
   };
 }
+
+/** The AI may write "cups" or "tablespoon". The screens expect "cup" and "tbsp". */
+const inOurUnits = <T extends { unit: string | null }>(item: T): T => ({
+  ...item,
+  unit: item.unit && (toUnit(item.unit) ?? item.unit),
+});
 
 const notARecipe = (run: RunLog): ReadResult => ({
   status: "not_a_recipe",
@@ -242,13 +273,6 @@ const notARecipe = (run: RunLog): ReadResult => ({
   missed: [],
   leftOut: [],
   run,
-});
-
-const noAnswer = (item: string, message: string): Failure => ({
-  item,
-  rule: "unreadable_answer",
-  message,
-  tried: null,
 });
 
 /** Copies what the AI answered, because a retry changes the answer in place. */

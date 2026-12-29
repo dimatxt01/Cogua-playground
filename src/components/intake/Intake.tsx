@@ -15,7 +15,7 @@ import { KeySheet } from "./KeySheet";
 import { PasteScreen } from "./PasteScreen";
 import { ReadingScreen } from "./ReadingScreen";
 import { ReviewScreen } from "./ReviewScreen";
-import { SavedScreen } from "./SavedScreen";
+import { SavedScreen, type SaveOutcome } from "./SavedScreen";
 
 type Screen =
   | { name: "add" }
@@ -23,7 +23,7 @@ type Screen =
   | { name: "reading"; progress: Progress }
   | { name: "error"; problem: Problem }
   | { name: "review"; draft: Draft; isSavedResult: boolean }
-  | { name: "saved"; recipe: SavedRecipe; justSaved: boolean };
+  | { name: "saved"; recipe: SavedRecipe; outcome: SaveOutcome | null };
 
 /** Results saved from an eval run, so the samples also work without a key. */
 function savedResultFor(text: string): ReadResult | null {
@@ -74,8 +74,10 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
           draft: fromResult(recipe.trim(), outcome.result),
           isSavedResult: false,
         });
-    } catch {
-      // Cancelled, so the paste screen is already showing.
+    } catch (error) {
+      if (controller.signal.aborted) return; // Cancelled, so the paste screen is already showing.
+      console.error(error);
+      setScreen({ name: "error", problem: "down" });
     }
   }
 
@@ -146,7 +148,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
               }}
               onPlanted={(sample) => read(sample, true)}
               onOpenKey={() => setKeyOpen(true)}
-              onOpenSaved={(recipe) => setScreen({ name: "saved", recipe, justSaved: false })}
+              onOpenSaved={(recipe) => setScreen({ name: "saved", recipe, outcome: null })}
             />
           )}
           {screen.name === "paste" && (
@@ -189,17 +191,14 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
               isSavedResult={screen.isSavedResult}
               setDraft={setDraft}
               onStartOver={startOver}
-              onSave={() =>
-                setScreen({ name: "saved", recipe: saveRecipe(screen.draft), justSaved: true })
-              }
+              onSave={() => {
+                const { recipe, saved } = saveRecipe(screen.draft);
+                setScreen({ name: "saved", recipe, outcome: saved ? "saved" : "not_saved" });
+              }}
             />
           )}
           {screen.name === "saved" && (
-            <SavedScreen
-              recipe={screen.recipe}
-              justSaved={screen.justSaved}
-              onAnother={startOver}
-            />
+            <SavedScreen recipe={screen.recipe} outcome={screen.outcome} onAnother={startOver} />
           )}
         </main>
       </div>

@@ -1,7 +1,7 @@
-import type { Rule } from "@/reader/check";
+import type { Failure } from "@/reader/run";
 
 /** What each failed rule means, in words for the user. */
-export const REASONS: Record<Rule | "unreadable_answer", string> = {
+export const REASONS: Record<Failure["rule"], string> = {
   amount_is_number: "the amount wasn’t a number",
   amount_in_quote: "the amount didn’t match your text",
   amount_is_vague: "your recipe gives no real amount",
@@ -19,4 +19,5 @@ export const REASONS: Record<Rule | "unreadable_answer", string> = {
   servings_skipped: "the servings were skipped",
   text_skipped: "this was skipped",
   unreadable_answer: "the answer came back unusable",
+  no_answer: "the AI didn’t answer",
 };

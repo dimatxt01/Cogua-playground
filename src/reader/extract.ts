@@ -35,7 +35,7 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
   if (!apiKey) throw new ReadError("no_key");
   const client = new Anthropic({ apiKey, baseURL: API_URL, timeout: TIMEOUT_MS });
 
-  return async ({ kind, system, message, schema }) => {
+  return async ({ mayResend, system, message, schema }) => {
     const started = performance.now();
     const response = await client.messages
       .create(
@@ -46,8 +46,7 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
           messages: [{ role: "user", content: message }],
           output_config: { effort: "low", format: zodOutputFormat(schema) },
         },
-        // If a retry fails the item is flagged anyway, so it isn't worth making people wait.
-        { signal, maxRetries: kind === "read" ? 1 : 0 },
+        { signal, maxRetries: mayResend ? 1 : 0 },
       )
       .catch((error: unknown) => {
         throw toReadError(error);
