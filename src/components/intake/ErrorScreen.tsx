@@ -1,6 +1,6 @@
 "use client";
 import type { ReadErrorCode } from "@/reader/errors";
-import { BottomBar, Button } from "./ui";
+import { BottomBar, Button, PastedText } from "./ui";
 
 export type Problem = ReadErrorCode | "offline" | "not_a_recipe";
 
@@ -26,19 +26,17 @@ export function ErrorScreen({ problem, text, hasSavedResult, onRetry, onEdit, on
   const act = { retry: onRetry, edit: onEdit, key: onKey };
   return (
     <>
-      <div role="alert">
-        <h1 className="text-3xl leading-[1.1] font-bold tracking-tight text-balance">{title}</h1>
-        <p className="mt-3 text-soft">{body}</p>
+      <PastedText text={text} className="h-[34dvh] text-[1.375rem] leading-9 text-faint" />
+      <div role="alert" className="mt-auto pb-6">
+        <h1 className="headline text-[2.625rem] leading-[1.09]">{title}</h1>
+        <p className="mt-3 text-pretty text-soft">{body}</p>
       </div>
-      <p className="rim quoted mt-6 line-clamp-6 p-5 text-xl leading-snug whitespace-pre-wrap">{text}</p>
       <BottomBar>
-        <div className="grid gap-2">
-          <Button className="w-full text-lg" onClick={act[main]}>{LABEL[main]}</Button>
-          {hasSavedResult && <Button look="secondary" onClick={onSavedResult}>Show a saved result for this sample</Button>}
-          <div className="flex justify-center gap-2">
-            {main !== "edit" && <Button look="quiet" onClick={onEdit}>Edit the text</Button>}
-            <Button look="quiet" onClick={onByHand}>Type it in myself</Button>
-          </div>
+        <Button onClick={act[main]}>{LABEL[main]}</Button>
+        {hasSavedResult && <Button look="outline" className="mt-1" onClick={onSavedResult}>Show a saved result</Button>}
+        <div className="flex justify-center gap-4">
+          {main !== "edit" && <Button look="quiet" onClick={onEdit}>Edit the text</Button>}
+          <Button look="quiet" onClick={onByHand}>Type it in myself</Button>
         </div>
       </BottomBar>
     </>

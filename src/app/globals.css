@@ -1,61 +1,76 @@
 @import "tailwindcss";
 
-/* White enamel cookware: a cool white body, a cobalt rim, and butter only where someone needs to look. */
+/* A still life in a dark kitchen: olive black, cream type, and lemon only on what to tap or look at next. */
 @theme {
   --color-*: initial;
-  --color-white: #ffffff;
-  --color-enamel: #f3f6fb;
-  --color-ink: #14234d;
-  --color-soft: #56648c;
-  --color-line: #d5deef;
-  --color-cobalt: #1f42b0;
-  --color-cobalt-deep: #17338c;
-  --color-cobalt-wash: #e6ecfa;
-  --color-butter: #ffd65c;
-  --color-butter-wash: #fff3cd;
-  --color-herb: #24704f;
-  --color-tomato: #b92f24;
+  --color-night: #1d201a;
+  --color-well: #252922;
+  --color-panel: #2c3028;
+  --color-raised: #34382f;
+  --color-cream: #f1eee3;
+  --color-soft: #d3d2c2;
+  --color-faint: #b9b9a9;
+  --color-line: rgb(241 238 227 / 0.2);
+  --color-edge: rgb(241 238 227 / 0.45);
+  --color-lemon: #f2c84b;
+  --color-lemon-light: #ffe08a;
+  --color-tomato: #ff9f8a;
 
-  --font-sans: var(--font-familjen), system-ui, sans-serif;
-  --font-quote: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-jost), Futura, "Century Gothic", sans-serif;
 
-  --radius-plate: 1.75rem;
-  --radius-control: 0.875rem;
+  --text-button: 1.1875rem;
+  --radius-control: 0.25rem;
+  --radius-sheet: 0.875rem;
+
+  --animate-settle: settle 2.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-rise: rise 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @keyframes settle { from { transform: scale(1.06); } }
+  @keyframes rise { from { transform: translateY(2rem); opacity: 0; } }
 }
 
 @layer base {
+  html { color-scheme: dark; }
   body {
-    @apply bg-enamel font-sans text-ink antialiased;
-    font-size: 1.0625rem;
-    line-height: 1.45;
+    @apply bg-night font-sans text-cream antialiased;
+    font-size: 1.125rem;
+    line-height: 1.5;
     -webkit-tap-highlight-color: transparent;
   }
-  button, select { cursor: pointer; }
-  :focus-visible { outline: 3px solid var(--color-cobalt); outline-offset: 2px; }
-  ::selection { background: var(--color-butter); }
+  button, select, summary { cursor: pointer; }
+  ::placeholder { color: #a9a998; opacity: 1; }
+  :focus-visible { outline: 2px solid var(--color-lemon); outline-offset: 3px; }
+  ::selection { background: var(--color-lemon); color: var(--color-night); }
 }
 
-@utility rim {
-  border: 3px solid var(--color-cobalt);
-  border-radius: var(--radius-plate);
-  background: var(--color-white);
+@utility headline {
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
-@utility quoted {
-  font-family: var(--font-quote);
-  font-style: italic;
+/* The recipe being read: a beam of light travels down the words, over and over, until the answer is in.
+   The beam moves down while its text moves up by the same amount, so the lit words stay where they are. */
+@utility beam-room {
+  container-type: size;
+}
+@utility beam {
+  --beam: 8rem;
+  height: var(--beam);
+  mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
+  animation: beam 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@utility beam-text {
+  animation: beam-text 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+@keyframes beam {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(75cqh - var(--beam))); }
+}
+@keyframes beam-text {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--beam) - 75cqh)); }
 }
 
-/* The recipe being read: a highlighter moves across the words, over and over, until the answer is in. */
-@utility read-word {
-  border-radius: 0.2em;
-  animation: read-word var(--sweep) linear infinite;
-  animation-delay: var(--at);
-}
-@keyframes read-word {
-  0%, 14%, 100% { background-color: transparent; }
-  5% { background-color: var(--color-butter); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .read-word { animation: none; }
+  *, ::before, ::after { animation: none !important; transition: none !important; }
 }

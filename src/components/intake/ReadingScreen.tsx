@@ -1,31 +1,48 @@
 "use client";
-import type { CSSProperties } from "react";
+import { capitalise } from "@/intake/format";
 import type { Progress } from "@/reader/run";
-import { BottomBar, Button } from "./ui";
+import { BottomBar, Button, PastedText } from "./ui";
 
-const list = new Intl.ListFormat("en", { type: "conjunction" });
+const count = (n: number) => `${n} ${n === 1 ? "ingredient" : "ingredients"}`;
 
-function describe(progress: Progress): string {
-  if (progress.step === "reading") return "Reading your recipe";
-  if (progress.step === "checking") return `Checking ${progress.found} ingredients against your text`;
-  const shown = progress.items.slice(0, 2);
-  const more = progress.items.length - shown.length;
-  return `Double-checking ${list.format(more > 0 ? [...shown, `${more} more`] : shown)}`;
+/** Only what has really happened. The line moves when a step is done, not on a timer. */
+function describe(progress: Progress): { doing: string; what: string; done: number; again: string[] } {
+  if (progress.step === "reading") return { doing: "Reading", what: "your recipe", done: 0.3, again: [] };
+  if (progress.step === "checking") return { doing: "Checking", what: count(progress.found), done: 0.7, again: [] };
+  return { doing: "Double-checking", what: progress.items.length === 1 ? "one thing" : `${progress.items.length} things`, done: 0.7 + 0.1 * progress.attempt, again: progress.items };
 }
 
+const SHOWN = 3;
+
 export function ReadingScreen({ text, progress, onCancel }: { text: string; progress: Progress; onCancel: () => void }) {
-  const words = text.split(/(\s+)/);
-  const sweep = `${Math.max(2.4, words.length * 0.045)}s`;
+  const { doing, what, done, again } = describe(progress);
+  const more = again.length - SHOWN;
   return (
     <>
-      <h1 role="status" className="min-h-[2.2em] text-3xl leading-[1.1] font-bold tracking-tight text-balance">{describe(progress)}</h1>
-      <div className="rim mt-5 max-h-[55dvh] overflow-hidden p-5">
-        <p className="quoted text-xl leading-snug whitespace-pre-wrap" style={{ "--sweep": sweep } as CSSProperties}>
-          {words.map((word, i) => (word.trim() ? <span key={i} className="read-word" style={{ "--at": `${i * 0.045}s` } as CSSProperties}>{word}</span> : word))}
-        </p>
+      <div aria-hidden>
+        <PastedText text={text} className="beam-room h-[46dvh] text-[1.375rem] leading-9 text-cream/30">
+          <div className="beam absolute inset-x-0 top-0 overflow-hidden motion-reduce:hidden">
+            <p className="beam-text px-7 pt-10 break-words whitespace-pre-wrap text-cream">{text}</p>
+          </div>
+        </PastedText>
+      </div>
+      <div role="status" className="relative -mt-6 mb-4">
+        <h1 className="headline text-[2.875rem] leading-[1.09]">{doing}<br />{what}</h1>
+        <div aria-hidden className="mt-5 h-0.5 bg-line">
+          <div className="h-full origin-left bg-lemon transition-transform duration-700" style={{ transform: `scaleX(${done})` }} />
+        </div>
+        <ul className="mt-3 text-button">
+          {again.slice(0, SHOWN).map((item, i) => (
+            <li key={i} className="flex min-h-10 animate-rise items-center justify-between gap-4">
+              <span className="truncate">{capitalise(item)}</span>
+              <span className="shrink-0 text-faint">Asking again</span>
+            </li>
+          ))}
+          {more > 0 && <li className="min-h-10 text-faint">and {more} more</li>}
+        </ul>
       </div>
       <BottomBar>
-        <Button look="secondary" className="w-full" onClick={onCancel}>Cancel</Button>
+        <Button look="quiet" onClick={onCancel}>Cancel</Button>
       </BottomBar>
     </>
   );

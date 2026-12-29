@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as d from "@/intake/draft";
-import { formatAmount, formatMeasure, parseAmount } from "@/intake/format";
+import { formatAmount, formatMeasure, parseAmount, stepAmount } from "@/intake/format";
 import type { ReadResult } from "@/reader/run";
 import saved from "@/samples/saved.json";
 import { SAMPLES } from "@/samples/recipes";
@@ -51,6 +51,45 @@ describe("one tap answers", () => {
     draft = d.setServings(draft, { min: 4, max: 4 });
     draft = d.choose(draft, id("garlic"), "original");
     expect(d.questionsFor(draft)).toEqual([]);
+  });
+});
+
+describe("why something is flagged", () => {
+  const source = "3 cloves garlic or 1 1/2 tsp jarred, 1/4 cup olive oil";
+  const garlic = { name: "garlic", amount: 3, unit: "clove", note: null, alternative: null, quote: "3 cloves garlic or 1 1/2 tsp jarred" };
+  const read = (row: object, why: string) =>
+    d.fromResult(source, { ...(saved["3-pasta"] as unknown as ReadResult), ingredients: [{ ...garlic, id: "g", state: "needs_look", why, ...row }] } as ReadResult);
+  const first = (draft: d.Draft) => draft.items[0]!;
+
+  it("keeps the rule that failed, so the person can be told", () => {
+    expect(first(read({ amount: 4 }, "amount_in_quote"))).toMatchObject({ ask: "confirm", doubt: { rule: "amount_in_quote", about: "item" } });
+  });
+  it("blames the second option when only that is wrong", () => {
+    const wrong = read({ alternative: { name: "jarred garlic", amount: 2, unit: "tsp" } }, "amount_in_quote");
+    expect(first(wrong).doubt).toEqual({ rule: "amount_in_quote", about: "alternative" });
+    expect(first(d.dropAlternative(wrong, "g"))).toMatchObject({ amount: 3, unit: "clove", alternative: null, ask: null, choiceOpen: false });
+  });
+  it("never shows words as a quote when the recipe does not have them", () => {
+    expect(first(read({ quote: "4 cloves of garlic" }, "quote_in_recipe")).quote).toBeNull();
+    expect(first(read({ amount: 4 }, "amount_in_quote")).quote).toBe(garlic.quote);
+  });
+  it("has nothing to explain when the row is fine", () => {
+    expect(draftOf("1-chili").items.every((item) => item.doubt === null)).toBe(true);
+  });
+});
+
+describe("nudging an amount up and down", () => {
+  it.each([
+    [0.25, "cup", 1, 0.5], [1 / 3, "cup", 1, 0.5], [1 / 3, "cup", -1, 0.25], [1.5, "tsp", 1, 2], [1, "tsp", -1, 0.75],
+    [3, "clove", -1, 2], [0.5, null, 1, 1], [200, "g", 1, 225], [100, "g", -1, 95], [5, "ml", -1, 4],
+    [null, null, 1, 1], [null, "cup", 1, 0.25],
+  ] as const)("%s %s by %i gives %s", (amount, unit, by, next) => {
+    expect(stepAmount(amount, unit, by)).toBeCloseTo(next);
+  });
+  it("never goes to zero or below", () => {
+    expect(stepAmount(1, "clove", -1)).toBe(1);
+    expect(stepAmount(0.25, "cup", -1)).toBe(0.25);
+    expect(stepAmount(null, null, -1)).toBeNull();
   });
 });
 

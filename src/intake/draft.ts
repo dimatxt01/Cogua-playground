@@ -1,4 +1,6 @@
+import { checkIngredient, type Rule } from "@/reader/check";
 import { quantitiesIn } from "@/reader/quantities";
+import { findQuote } from "@/reader/quote";
 import type { LeftOut } from "@/reader/schema";
 import type { ReadResult, RunLog } from "@/reader/run";
 
@@ -12,6 +14,8 @@ export type Item = Measure & {
   quote: string | null;
   /** "amount": the recipe is vague. "confirm": a check still failed after the retries. */
   ask: "amount" | "confirm" | null;
+  /** For "confirm": the rule that still fails, and which of the two options it is about. */
+  doubt: { rule: Rule; about: "item" | "alternative" } | null;
   choiceOpen: boolean;
 };
 export type ServingRange = { min: number; max: number };
@@ -38,11 +42,18 @@ export function fromResult(source: string, result: ReadResult): Draft {
     servings: result.servings && { min: result.servings.min, max: result.servings.max },
     servingsAnswered: result.servings !== null,
     makes: result.makes,
-    items: result.ingredients.map(({ id, name, amount, unit, note, alternative, quote, state, why }) => ({
-      id, name, amount, unit, note, alternative, quote,
-      ask: state === "ok" ? null : why === "amount_is_vague" ? "amount" : "confirm",
-      choiceOpen: alternative !== null,
-    })),
+    items: result.ingredients.map((row) => {
+      const { id, name, amount, unit, note, alternative, why } = row;
+      const ask = row.state === "ok" ? null : why === "amount_is_vague" ? "amount" : "confirm";
+      // With the second option taken away nothing fails, so that option is the doubtful part.
+      const about = alternative && checkIngredient(source, { ...row, alternative: null }).length === 0 ? "alternative" : "item";
+      return {
+        id, name, amount, unit, note, alternative, ask,
+        quote: findQuote(source, row.quote) ? row.quote : null,
+        doubt: ask === "confirm" ? { rule: why as Rule, about } : null,
+        choiceOpen: alternative !== null,
+      };
+    }),
     missed: result.missed,
     leftOut: result.leftOut,
     run: result.run,
@@ -78,7 +89,7 @@ export function vagueWord(item: Item): string | null {
   return rest.join(" ") || null;
 }
 
-export const keepAsWritten = (draft: Draft, id: string) => patch(draft, id, (item) => ({ ...item, note: item.ask === "amount" ? vagueWord(item) : item.note, ask: null }));
+export const keepAsWritten = (draft: Draft, id: string) => patch(draft, id, (item) => ({ ...item, note: item.ask === "amount" ? vagueWord(item) : item.note, ask: null, doubt: null }));
 
 export const choose = (draft: Draft, id: string, pick: "original" | "alternative") =>
   patch(draft, id, (item) => {
@@ -87,15 +98,17 @@ export const choose = (draft: Draft, id: string, pick: "original" | "alternative
     return { ...item, ...item.alternative, alternative: { name, amount, unit }, choiceOpen: false };
   });
 
+export const dropAlternative = (draft: Draft, id: string) => patch(draft, id, (item) => ({ ...item, alternative: null, ask: null, doubt: null, choiceOpen: false }));
+
 export const setServings = (draft: Draft, servings: ServingRange | null): Draft => ({ ...draft, servings, servingsAnswered: true });
 
 export const editItem = (draft: Draft, id: string, change: Pick<Item, "name" | "amount" | "unit" | "note">) =>
-  patch(draft, id, (item) => ({ ...item, ...change, ask: null }));
+  patch(draft, id, (item) => ({ ...item, ...change, ask: null, doubt: null }));
 
 export const removeItem = (draft: Draft, id: string): Draft => ({ ...draft, items: draft.items.filter((item) => item.id !== id) });
 
 const newItem = (fields: Partial<Item>): Item => ({
-  id: crypto.randomUUID(), name: "", amount: null, unit: null, note: null, alternative: null, quote: null, ask: null, choiceOpen: false, ...fields,
+  id: crypto.randomUUID(), name: "", amount: null, unit: null, note: null, alternative: null, quote: null, ask: null, doubt: null, choiceOpen: false, ...fields,
 });
 
 export const addItem = (draft: Draft, fields: Pick<Item, "name" | "amount" | "unit" | "note">): Draft => ({
