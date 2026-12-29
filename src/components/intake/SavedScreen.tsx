@@ -2,23 +2,20 @@
 import Image from "next/image";
 import { useState } from "react";
 import pasta from "@/images/pasta.webp";
-import { capitalise, formatMeasure, formatServings } from "@/intake/format";
+import { formatItem, formatServings, withoutMakes } from "@/intake/format";
 import type { SavedRecipe } from "@/intake/storage";
 import { IngredientRow } from "./IngredientRow";
 import { BottomBar, Button, Check } from "./ui";
 
-const yieldLine = ({ servings, makes }: SavedRecipe) =>
-  servings
-    ? `Serves ${formatServings(servings)}`
-    : makes
-      ? capitalise(makes.replace(/^(?!makes)/i, "Makes "))
-      : null;
+function yieldLine({ servings, makes }: SavedRecipe): string | null {
+  if (servings) return `Serves ${formatServings(servings)}`;
+  return makes ? `Makes ${withoutMakes(makes)}` : null;
+}
 
 function asText(recipe: SavedRecipe): string {
-  const lines = recipe.items.map(
-    (item) =>
-      `- ${[formatMeasure(item), item.name].filter(Boolean).join(" ")}${item.note ? `, ${item.note}` : ""}`,
-  );
+  const lines = recipe.items.map((item) => {
+    return `- ${formatItem(item)}${item.note ? `, ${item.note}` : ""}`;
+  });
   return [recipe.title, yieldLine(recipe), "", ...lines].filter((line) => line !== null).join("\n");
 }
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { KEY_HEADER, MAX_RECIPE_LENGTH, type ReadEvent } from "@/intake/protocol";
-import { ReadError, type ReadErrorCode } from "@/reader/errors";
-import { askClaude } from "@/reader/extract";
+import { askClaude } from "@/reader/claude";
+import { asReadError, type ReadErrorCode } from "@/reader/errors";
 import { modelFromEnv } from "@/reader/model";
 import { type Progress, type ReadResult, readRecipe } from "@/reader/run";
 import { PLANTED_ANSWER, PLANTED_SAMPLE } from "@/samples/planted";
@@ -26,13 +26,9 @@ export async function POST(request: Request): Promise<Response> {
   const model = modelFromEnv();
   const read = (onProgress: (progress: Progress) => void) => {
     const ask = askClaude(ownKey || process.env.ANTHROPIC_API_KEY, model, request.signal);
-    const planted = body.data?.planted && text === PLANTED_SAMPLE.text;
-    return readRecipe(text, {
-      ask,
-      model,
-      onProgress,
-      ...(planted && { plantedAnswer: PLANTED_ANSWER }),
-    });
+    const isDemo = body.data?.planted && text === PLANTED_SAMPLE.text;
+    const plantedAnswer = isDemo ? PLANTED_ANSWER : undefined;
+    return readRecipe(text, { ask, model, onProgress, plantedAnswer });
   };
 
   const encoder = new TextEncoder();
@@ -48,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
         send({ type: "result", result });
       } catch (error) {
         logFailure(error, model, request.signal.aborted);
-        send({ type: "error", code: error instanceof ReadError ? error.code : "down" });
+        send({ type: "error", code: asReadError(error).code });
       }
       if (!request.signal.aborted) controller.close();
     },
@@ -67,9 +63,7 @@ function logRead({ status, run }: ReadResult): void {
 
 function logFailure(error: unknown, model: string, cancelled: boolean): void {
   const event = cancelled ? "recipe_read_cancelled" : "recipe_read_failed";
-  const code = error instanceof ReadError ? error.code : "down";
-  const detail = error instanceof Error ? error.message : "unknown";
-  const attempts = error instanceof ReadError ? error.attempts : [];
+  const { code, message: detail, attempts } = asReadError(error);
   const costUsd = attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0);
   console.error(JSON.stringify({ event, code, detail, model, costUsd, attempts }));
 }

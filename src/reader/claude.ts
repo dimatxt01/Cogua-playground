@@ -9,27 +9,6 @@ const TIMEOUT_MS = 18_000;
 /** Set here because the SDK reads ANTHROPIC_BASE_URL, which could send keys to a proxy. */
 const API_URL = "https://api.anthropic.com";
 
-function toReadError(error: unknown): unknown {
-  if (error instanceof Anthropic.APIUserAbortError) return error;
-  if (
-    error instanceof Anthropic.EnforcedSpendLimitReachedError ||
-    error instanceof Anthropic.PaymentRequiredError
-  )
-    return new ReadError("limit");
-  if (
-    error instanceof Anthropic.AuthenticationError ||
-    error instanceof Anthropic.PermissionDeniedError
-  )
-    return new ReadError("bad_key");
-  if (error instanceof Anthropic.RateLimitError) return new ReadError("busy");
-  if (error instanceof Anthropic.APIError)
-    return new ReadError(
-      "down",
-      `Anthropic API: ${error.status ?? "no response"} ${error.type ?? ""}`,
-    );
-  return error;
-}
-
 /** Every AI call goes through here. */
 export function askClaude(apiKey: string | undefined, model: string, signal?: AbortSignal): Ask {
   if (!apiKey) throw new ReadError("no_key");
@@ -49,7 +28,7 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
         { signal, maxRetries: mayResend ? 1 : 0 },
       )
       .catch((error: unknown) => {
-        throw toReadError(error);
+        throw explain(error);
       });
 
     if (response.stop_reason === "refusal") throw new ReadError("refused");
@@ -64,6 +43,19 @@ export function askClaude(apiKey: string | undefined, model: string, signal?: Ab
       ms: Math.round(performance.now() - started),
     };
   };
+}
+
+/** Turns an SDK error into one the app has a screen for. A cancelled call stays as it is. */
+function explain(error: unknown): unknown {
+  if (!(error instanceof Anthropic.APIError)) return error;
+  if (error instanceof Anthropic.APIUserAbortError) return error;
+  if (error instanceof Anthropic.EnforcedSpendLimitReachedError) return new ReadError("limit");
+  if (error instanceof Anthropic.PaymentRequiredError) return new ReadError("limit");
+  if (error instanceof Anthropic.AuthenticationError) return new ReadError("bad_key");
+  if (error instanceof Anthropic.PermissionDeniedError) return new ReadError("bad_key");
+  if (error instanceof Anthropic.RateLimitError) return new ReadError("busy");
+  const detail = `Anthropic API: ${error.status ?? "no response"} ${error.type ?? ""}`;
+  return new ReadError("down", detail);
 }
 
 function parseJson(text: string): unknown {

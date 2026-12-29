@@ -1,19 +1,20 @@
 import type { z } from "zod";
 import type { Rule } from "./check";
 import { costOf, type Usage } from "./cost";
-import { ReadError } from "./errors";
-import { firstMessage, PROMPT_VERSION, retryMessage, SYSTEM } from "./prompt";
-import { findQuote } from "./quote";
-import { answerFor, applyFixes, findRejected, nameFor, type Rejected } from "./rejected";
+import { asReadError, ReadError } from "./errors";
+import { applyFixes, notIngredientsIn } from "./fixes";
+import { firstMessage, matchFixes, PROMPT_VERSION, retryMessage, SYSTEM } from "./prompt";
+import { answerFor, findRejected, nameFor, type Rejected } from "./rejected";
+import { NOT_A_RECIPE, toRecipe } from "./result";
 import {
   type FirstRead,
   FirstReadSchema,
+  type Fix,
   type Ingredient,
   type LeftOut,
   RetrySchema,
   type Servings,
 } from "./schema";
-import { toUnit } from "./units";
 
 /** So at most three answers per recipe: the first one and two retries. */
 export const MAX_RETRIES = 2;
@@ -22,7 +23,7 @@ const LAST_CALL_AFTER_MS = 36_000;
 /** Keeps the retry message small on a bad read. The rest is flagged for the user. */
 const MAX_FIXES_PER_RETRY = 25;
 
-/** Sends one message to the AI. The real one is askClaude in extract.ts, and tests pass a fake. */
+/** Sends one message to the AI. The real one is askClaude in claude.ts, and tests pass a fake. */
 export type Ask = (request: {
   /** Whether to send it once more if nobody answers. That doubles how long it can take. */
   mayResend: boolean;
@@ -63,7 +64,8 @@ export type RunLog = {
   costUsd: number;
   ms: number;
 };
-export type Row = Ingredient & { id: string; state: "ok" | "needs_look"; why: string | null };
+/** why is the rule that still fails, or null when the row is fine. */
+export type Row = Ingredient & { id: string; state: "ok" | "needs_look"; why: Rule | null };
 export type ReadResult = {
   status: "ok" | "not_a_recipe";
   title: string | null;
@@ -86,202 +88,148 @@ type Options = {
   plantedAnswer?: FirstRead;
 };
 
-const NO_CALL = { ms: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
-
 /** Reads the recipe, checks the answer, sends back what failed, and flags what is still wrong. */
 export async function readRecipe(
   source: string,
   { ask, model, onProgress, plantedAnswer }: Options,
 ): Promise<ReadResult> {
-  const started = performance.now();
-  const attempts: Attempt[] = [];
-  const canCallAgain = () =>
-    attempts.length <= MAX_RETRIES && performance.now() - started < LAST_CALL_AFTER_MS;
-
-  async function call<T>(kind: Attempt["kind"], message: string, schema: z.ZodType<T>) {
-    const reply = await ask({
-      mayResend: attempts.length === 0,
-      system: SYSTEM,
-      message,
-      schema,
-    });
-    const parsed = schema.safeParse(reply.data);
-    const costUsd = costOf(model, reply.usage);
-    const attempt: Attempt = { kind, ms: reply.ms, ...reply.usage, costUsd, failed: [] };
-    if (!parsed.success) {
-      attempt.failed.push({
-        item: "whole answer",
-        rule: "unreadable_answer",
-        message: `Unusable answer (${reply.stopReason})`,
-        tried: null,
-      });
+  const calls = new Calls(source, ask, model);
+  try {
+    onProgress?.({ step: "reading" });
+    let answer = plantedAnswer ? calls.plant(plantedAnswer) : await calls.firstRead();
+    if (!answer.isRecipe || answer.ingredients.length === 0) {
+      return { ...NOT_A_RECIPE, run: calls.log([]) };
     }
-    attempts.push(attempt);
-    return { answer: parsed.data ?? null, attempt };
+
+    onProgress?.({ step: "checking", found: answer.ingredients.length });
+    const notIngredients = new Set<string>();
+    let rejected = findRejected(source, answer, notIngredients);
+    calls.addFailures(answer, rejected);
+
+    while (calls.canCallAgain()) {
+      const toFix = rejected.filter(canAiFix).slice(0, MAX_FIXES_PER_RETRY);
+      if (toFix.length === 0) break;
+      const items = toFix.map((entry) => nameFor(answer, entry));
+      onProgress?.({ step: "retrying", items, attempt: calls.attempts.length });
+
+      const fixes = await calls.retry(answer, toFix);
+      if (fixes) {
+        const matched = matchFixes(toFix, fixes);
+        answer = applyFixes(source, answer, matched);
+        for (const quote of notIngredientsIn(matched)) notIngredients.add(quote);
+        rejected = findRejected(source, answer, notIngredients);
+      }
+      calls.addFailures(answer, rejected);
+      // Nobody answered. Keep what we have, and let the user check the rest.
+      if (!fixes) break;
+    }
+
+    const recipe = toRecipe(source, answer, rejected);
+    const flagged = recipe.ingredients.filter((row) => row.state === "needs_look");
+    const needsLook = [...flagged.map((row) => row.name), ...recipe.missed.map((m) => m.quote)];
+    return { ...recipe, run: calls.log(needsLook) };
+  } catch (error) {
+    // A failed or cancelled read can cost money too, so the error carries the calls made so far.
+    const failure = asReadError(error);
+    failure.attempts = calls.attempts;
+    throw failure;
+  }
+}
+
+const canAiFix = ({ problems }: Rejected) => problems.some(({ who }) => who === "ai");
+
+const NO_CALL = { ms: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+
+/** Makes the AI calls for one recipe and keeps the log of them. */
+class Calls {
+  readonly attempts: Attempt[] = [];
+  private readonly started = performance.now();
+
+  constructor(
+    private readonly source: string,
+    private readonly ask: Ask,
+    private readonly model: string,
+  ) {}
+
+  canCallAgain(): boolean {
+    const elapsed = performance.now() - this.started;
+    return this.attempts.length <= MAX_RETRIES && elapsed < LAST_CALL_AFTER_MS;
   }
 
-  async function firstRead(): Promise<FirstRead> {
-    if (plantedAnswer) {
-      attempts.push({ kind: "read", ...NO_CALL, failed: [], planted: true });
-      return structuredClone(plantedAnswer);
-    }
-    while (canCallAgain()) {
-      const { answer } = await call("read", firstMessage(source), FirstReadSchema);
+  async firstRead(): Promise<FirstRead> {
+    while (this.canCallAgain()) {
+      const answer = await this.call("read", firstMessage(this.source), FirstReadSchema);
       if (answer) return answer;
     }
     throw new ReadError("unreadable");
   }
 
-  /** A failed or cancelled read can cost money too, so the error carries the calls made so far. */
-  function fail(error: unknown): never {
-    const failure =
-      error instanceof ReadError
-        ? error
-        : new ReadError("down", error instanceof Error ? error.message : String(error));
-    failure.attempts = attempts;
-    throw failure;
+  /** Uses a ready-made answer instead of a first read. */
+  plant(answer: FirstRead): FirstRead {
+    this.attempts.push({ kind: "read", ...NO_CALL, failed: [], planted: true });
+    return answer;
   }
 
-  const runLog = (needsLook: string[]): RunLog => ({
-    id: crypto.randomUUID(),
-    at: new Date().toISOString(),
-    model,
-    promptVersion: PROMPT_VERSION,
-    attempts,
-    needsLook,
-    costUsd: attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0),
-    ms: Math.round(performance.now() - started),
-  });
+  /** Returns null when nobody answered. An answer we can't use counts as no fixes. */
+  async retry(answer: FirstRead, toFix: Rejected[]): Promise<Fix[] | null> {
+    const problems = toFix.map((entry) => ({
+      answer: answerFor(answer, entry),
+      errors: entry.problems.map((problem) => problem.message),
+    }));
+    try {
+      const reply = await this.call("retry", retryMessage(this.source, problems), RetrySchema);
+      return reply?.fixes ?? [];
+    } catch (error) {
+      if (!(error instanceof ReadError)) throw error;
+      const message = `No answer (${error.code})`;
+      const failure: Failure = { item: "retry", rule: "no_answer", message, tried: null };
+      this.attempts.push({ kind: "retry", ...NO_CALL, failed: [failure] });
+      return null;
+    }
+  }
 
-  onProgress?.({ step: "reading" });
-  const answer = await firstRead().catch(fail);
-  if (!answer.isRecipe || answer.ingredients.length === 0) return notARecipe(runLog([]));
+  /** Returns null when the answer is not in the shape we asked for. */
+  private async call<T>(
+    kind: Attempt["kind"],
+    message: string,
+    schema: z.ZodType<T>,
+  ): Promise<T | null> {
+    const mayResend = this.attempts.length === 0;
+    const reply = await this.ask({ mayResend, system: SYSTEM, message, schema });
+    const parsed = schema.safeParse(reply.data);
+    const failed: Failure[] = [];
+    if (!parsed.success) {
+      const why = `Unusable answer (${reply.stopReason})`;
+      failed.push({ item: "whole answer", rule: "unreadable_answer", message: why, tried: null });
+    }
+    const costUsd = costOf(this.model, reply.usage);
+    this.attempts.push({ kind, ms: reply.ms, ...reply.usage, costUsd, failed });
+    return parsed.data ?? null;
+  }
 
-  onProgress?.({ step: "checking", found: answer.ingredients.length });
-  const notIngredients = new Set<string>();
-  let rejected = findRejected(source, answer, notIngredients);
-  attempts.at(-1)!.failed = toFailures(answer, rejected);
-
-  while (canCallAgain()) {
-    const asked = rejected
-      .filter(({ problems }) => problems.some(({ who }) => who === "ai"))
-      .slice(0, MAX_FIXES_PER_RETRY);
-    if (asked.length === 0) break;
-
-    const items = asked.map((entry) => nameFor(answer, entry));
-    onProgress?.({ step: "retrying", items, attempt: attempts.length });
-    const message = retryMessage(
-      source,
-      asked.map((entry, i) => ({
-        problem: i + 1,
-        answer: answerFor(answer, entry),
-        errors: entry.problems.map((problem) => problem.message),
+  /** Logs what the checker rejected in the latest answer. */
+  addFailures(answer: FirstRead, rejected: Rejected[]): void {
+    const failures = rejected.flatMap((entry) =>
+      entry.problems.map(({ rule, message }) => ({
+        item: nameFor(answer, entry),
+        rule,
+        message,
+        tried: answerFor(answer, entry),
       })),
     );
-    const retry = await call("retry", message, RetrySchema).catch((error: unknown) => {
-      return error instanceof ReadError ? error : fail(error);
-    });
-    if (retry instanceof ReadError) {
-      // Keep the first read. Whatever it got wrong is flagged below.
-      const failed = [
-        {
-          item: "retry",
-          rule: "no_answer" as const,
-          message: `No answer (${retry.code})`,
-          tried: null,
-        },
-        ...toFailures(answer, rejected),
-      ];
-      attempts.push({ kind: "retry", ...NO_CALL, failed });
-      break;
-    }
-
-    if (retry.answer) {
-      const { fixes } = retry.answer;
-      applyFixes(source, answer, asked, fixes);
-      asked.forEach((entry, i) => {
-        // The AI looked again and left the fix empty, so "cut into 2 pieces" is not an ingredient.
-        const fix = fixes.find(({ problem }) => problem === i + 1);
-        const isNotOne = fix?.ingredients.length === 0;
-        if (entry.kind === "missed" && !entry.hasUnit && isNotOne) notIngredients.add(entry.quote);
-      });
-    }
-    rejected = findRejected(source, answer, notIngredients);
-    retry.attempt.failed.push(...toFailures(answer, rejected));
+    this.attempts.at(-1)!.failed.push(...failures);
   }
 
-  const recipe = flagRejected(source, answer, rejected);
-  const flagged = recipe.ingredients.filter((row) => row.state === "needs_look");
-  const needsLook = [
-    ...flagged.map((row) => row.name),
-    ...recipe.missed.map((entry) => entry.quote),
-  ];
-  return { status: "ok", ...recipe, run: runLog(needsLook) };
-}
-
-/** Turns the answer into the result, with everything that still fails marked for the user. */
-function flagRejected(
-  source: string,
-  answer: FirstRead,
-  rejected: Rejected[],
-): Omit<ReadResult, "status" | "run"> {
-  const brokenRules = new Map<number, Rule>();
-  const doubtfulLeftOut = new Set<number>();
-  const missed: string[] = [];
-  let servings = answer.servings;
-  for (const entry of rejected) {
-    if (entry.kind === "ingredient") brokenRules.set(entry.index, entry.problems[0]!.rule);
-    if (entry.kind === "leftOut") doubtfulLeftOut.add(entry.index);
-    if (entry.kind === "missed") missed.push(entry.quote);
-    if (entry.kind === "servings") servings = null;
+  log(needsLook: string[]): RunLog {
+    return {
+      id: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      model: this.model,
+      promptVersion: PROMPT_VERSION,
+      attempts: this.attempts,
+      needsLook,
+      costUsd: this.attempts.reduce((sum, attempt) => sum + attempt.costUsd, 0),
+      ms: Math.round(performance.now() - this.started),
+    };
   }
-
-  // If we can't tell whether something was left out, ask about it the way we ask about missed text.
-  const unsure = answer.leftOut.filter((item, i) => {
-    return doubtfulLeftOut.has(i) && findQuote(source, item.quote);
-  });
-  missed.push(...unsure.map((item) => item.quote));
-
-  return {
-    title: answer.title?.trim() || null,
-    servings,
-    makes: answer.makes && findQuote(source, answer.makes) ? answer.makes : null,
-    ingredients: answer.ingredients.map((item, i) => ({
-      ...inOurUnits(item),
-      alternative: item.alternative && inOurUnits(item.alternative),
-      id: `row-${i}`,
-      state: brokenRules.has(i) ? "needs_look" : "ok",
-      why: brokenRules.get(i) ?? null,
-    })),
-    missed: missed.map((quote, i) => ({ id: `missed-${i}`, quote })),
-    leftOut: answer.leftOut.filter((_, i) => !doubtfulLeftOut.has(i)),
-  };
 }
-
-/** The AI may write "cups" or "tablespoon". The screens expect "cup" and "tbsp". */
-const inOurUnits = <T extends { unit: string | null }>(item: T): T => ({
-  ...item,
-  unit: item.unit && (toUnit(item.unit) ?? item.unit),
-});
-
-const notARecipe = (run: RunLog): ReadResult => ({
-  status: "not_a_recipe",
-  title: null,
-  servings: null,
-  makes: null,
-  ingredients: [],
-  missed: [],
-  leftOut: [],
-  run,
-});
-
-/** Copies what the AI answered, because a retry changes the answer in place. */
-const toFailures = (answer: FirstRead, rejected: Rejected[]): Failure[] =>
-  rejected.flatMap((entry) =>
-    entry.problems.map(({ rule, message }) => ({
-      item: nameFor(answer, entry),
-      rule,
-      message,
-      tried: structuredClone(answerFor(answer, entry)),
-    })),
-  );

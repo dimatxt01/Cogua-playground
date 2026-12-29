@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Fix } from "./schema";
 import { UNITS } from "./units";
 
 // Keep recipes from evals/ out of the examples here, or the eval would test memory.
@@ -26,13 +27,15 @@ isRecipe: false when the text is not a recipe. Then leave everything else empty.
 
 export const firstMessage = (recipe: string) => `<recipe>\n${recipe}\n</recipe>`;
 
-export type Numbered = { problem: number; answer: unknown; errors: string[] };
-
-export function retryMessage(recipe: string, problems: Numbered[]): string {
+/** Problems are numbered from 1, in the order given. */
+export function retryMessage(
+  recipe: string,
+  problems: { answer: unknown; errors: string[] }[],
+): string {
   const list = problems
-    .map(({ problem, answer, errors }) =>
+    .map(({ answer, errors }, i) =>
       [
-        `Problem ${problem}`,
+        `Problem ${i + 1}`,
         answer ? `Your answer: ${JSON.stringify(answer)}` : null,
         ...errors.map((error) => `Error: ${error}`),
       ]
@@ -48,6 +51,16 @@ You already read this recipe. The checker accepted the rest and rejected only wh
 - servings: only for a servings problem.
 
 ${list}`;
+}
+
+export type Matched<T> = { problem: T; fix: Fix };
+
+/** Pairs each problem we sent with its fix. If the AI sends two for one problem, the first counts. */
+export function matchFixes<T>(problems: T[], fixes: Fix[]): Matched<T>[] {
+  return problems.flatMap((problem, i) => {
+    const fix = fixes.find((candidate) => candidate.problem === i + 1);
+    return fix ? [{ problem, fix }] : [];
+  });
 }
 
 /** A hash of the prompt, logged with every run so we know which wording it used. */

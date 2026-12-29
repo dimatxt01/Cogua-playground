@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useState } from "react";
 import { type Question, type ServingRange, vagueWord } from "@/intake/draft";
-import { capitalise, formatItem, formatMeasure } from "@/intake/format";
+import { capitalise, formatItem, formatMeasure, withoutMakes } from "@/intake/format";
 import { REASONS } from "@/intake/reasons";
 import { Button, StepButton } from "./ui";
 
@@ -140,7 +140,7 @@ type ServingsProps = { makes: string | null; onAnswer: (servings: ServingRange |
 function ServingsQuestion({ makes, onAnswer }: ServingsProps) {
   const [count, setCount] = useState(4);
   const why = makes
-    ? `The recipe only says it makes ${makes.replace(/^makes\s+/i, "")}.`
+    ? `The recipe only says it makes ${withoutMakes(makes)}.`
     : "The recipe doesn’t say.";
   return (
     <Asked title="How many people does it serve?" why={why}>

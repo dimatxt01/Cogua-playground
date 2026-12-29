@@ -15,9 +15,16 @@ export class ReadError extends Error {
   readonly code: ReadErrorCode;
   /** The calls made before this failed, so their cost still gets logged. */
   attempts: Attempt[] = [];
-  constructor(code: ReadErrorCode, detail?: string) {
-    super(detail ?? code);
+  constructor(code: ReadErrorCode, detail?: string, options?: ErrorOptions) {
+    super(detail ?? code, options);
     this.name = "ReadError";
     this.code = code;
   }
+}
+
+/** Anything we did not expect counts as "down". The original error is kept as the cause. */
+export function asReadError(error: unknown): ReadError {
+  if (error instanceof ReadError) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  return new ReadError("down", detail, { cause: error });
 }

@@ -1,6 +1,6 @@
 import type { ReadResult, Row } from "../src/reader/run";
+import type { Measure } from "../src/reader/schema";
 
-type Measure = { name: string; amount: number | null; unit: string | null };
 export type Expected =
   | { notARecipe: true }
   | {
@@ -43,93 +43,101 @@ const measure = (item: Measure | null) =>
 const range = (servings: { min: number; max: number } | null) =>
   servings ? `${servings.min}-${servings.max}` : "none";
 
+type Compared = Pick<Check, "item" | "field" | "want" | "got"> & Partial<Check>;
+
+/** Compares a result with the expected answer, field by field. */
 export function score(expected: Expected, result: ReadResult): Check[] {
   const checks: Check[] = [];
-  const add = (
-    level: Check["level"],
-    item: string,
-    field: string,
-    want: string,
-    got: string,
-    flagged = false,
-    pass = want === got,
-  ) => checks.push({ level, item, field, pass, want, got, flagged });
+  const compare = (level: Check["level"], check: Compared) =>
+    checks.push({ level, flagged: false, pass: check.want === check.got, ...check });
+  const must = (check: Compared) => compare("must", check);
+  const wording = (check: Compared) => compare("wording", check);
 
-  if (expected.notARecipe) {
-    add("must", "text", "is it a recipe", "not_a_recipe", result.status);
-    return checks;
-  }
-  add("must", "text", "is it a recipe", "ok", result.status);
-  add("must", "recipe", "servings", range(expected.servings), range(result.servings));
-  add("wording", "recipe", "title", expected.title.toLowerCase(), show(result.title).toLowerCase());
-  add(
-    "wording",
-    "recipe",
-    "makes",
-    show(expected.makes),
-    show(result.makes),
-    false,
-    sameThing(show(expected.makes), show(result.makes)),
-  );
+  const status = expected.notARecipe ? "not_a_recipe" : "ok";
+  must({ item: "text", field: "is it a recipe", want: status, got: result.status });
+  if (expected.notARecipe) return checks;
+
+  must({
+    item: "recipe",
+    field: "servings",
+    want: range(expected.servings),
+    got: range(result.servings),
+  });
+  wording({
+    item: "recipe",
+    field: "title",
+    want: expected.title.toLowerCase(),
+    got: show(result.title).toLowerCase(),
+  });
+  const [wantMakes, gotMakes] = [show(expected.makes), show(result.makes)];
+  wording({
+    item: "recipe",
+    field: "makes",
+    want: wantMakes,
+    got: gotMakes,
+    pass: sameThing(wantMakes, gotMakes),
+  });
 
   const unmatched = new Set<Row>(result.ingredients);
   for (const want of expected.ingredients) {
-    const got = [...unmatched].find((row) => sameThing(row.name, want.name));
+    const item = want.name;
+    const got = [...unmatched].find((row) => sameThing(row.name, item));
     if (!got) {
-      const flagged = result.missed.some((item) => sameThing(item.quote, want.name));
-      add("must", want.name, "listed", "yes", "no", flagged);
+      const flagged = result.missed.some(({ quote }) => sameThing(quote, item));
+      must({ item, field: "listed", want: "yes", got: "no", flagged });
       continue;
     }
     unmatched.delete(got);
     const flagged = got.state === "needs_look";
-    add("must", want.name, "amount", measure(want), measure(got), flagged);
-    add(
-      "must",
-      want.name,
-      "alternative",
-      measure(want.alternative),
-      measure(got.alternative),
+    const shouldFlag = expected.needsLook.includes(item);
+
+    must({ item, field: "amount", want: measure(want), got: measure(got), flagged });
+    must({
+      item,
+      field: "alternative",
+      want: measure(want.alternative),
+      got: measure(got.alternative),
       flagged,
-    );
-    if (want.alternative)
-      add(
-        "wording",
-        want.name,
-        "alternative name",
-        want.alternative.name,
-        show(got.alternative?.name).toLowerCase(),
-      );
-    add(
-      "must",
-      want.name,
-      "needs a look",
-      String(expected.needsLook.includes(want.name)),
-      String(flagged),
+    });
+    if (want.alternative) {
+      const gotName = show(got.alternative?.name).toLowerCase();
+      wording({ item, field: "alternative name", want: want.alternative.name, got: gotName });
+    }
+    must({
+      item,
+      field: "needs a look",
+      want: String(shouldFlag),
+      got: String(flagged),
       flagged,
-    );
-    add("wording", want.name, "name", want.name, got.name.toLowerCase());
-    add(
-      "wording",
-      want.name,
-      "note",
-      show(want.note),
-      show(got.note),
+    });
+    wording({ item, field: "name", want: item, got: got.name.toLowerCase() });
+    const [wantNote, gotNote] = [show(want.note), show(got.note)];
+    wording({
+      item,
+      field: "note",
+      want: wantNote,
+      got: gotNote,
       flagged,
-      words(show(want.note)).join() === words(show(got.note)).join(),
-    );
+      pass: words(wantNote).join() === words(gotNote).join(),
+    });
   }
-  for (const row of unmatched)
-    add("must", row.name, "invented", "not listed", measure(row), row.state === "needs_look");
-  for (const item of result.missed)
-    add("must", item.quote, "flagged for nothing", "not flagged", "flagged", true);
-  for (const name of expected.leftOut) {
-    add(
-      "must",
-      name,
-      "left out",
-      "yes",
-      result.leftOut.some((item) => sameThing(item.name, name)) ? "yes" : "no",
-    );
+
+  for (const row of unmatched) {
+    const flagged = row.state === "needs_look";
+    must({ item: row.name, field: "invented", want: "not listed", got: measure(row), flagged });
+  }
+  for (const { quote } of result.missed) {
+    must({
+      item: quote,
+      field: "flagged for nothing",
+      want: "not flagged",
+      got: "flagged",
+      flagged: true,
+    });
+  }
+  for (const item of expected.leftOut) {
+    const isListed = result.leftOut.some(({ name }) => sameThing(name, item));
+    must({ item, field: "left out", want: "yes", got: isListed ? "yes" : "no" });
   }
   return checks;
 }

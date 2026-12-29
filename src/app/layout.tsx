@@ -7,7 +7,7 @@ const jost = Jost({ subsets: ["latin", "latin-ext"], variable: "--font-jost" });
 
 export const metadata: Metadata = {
   title: "Add a recipe",
-  description: "Paste a messy recipe and get it back clean, with anything doubtful pointed out.",
+  description: "Paste a recipe however it’s written, check what it isn’t sure of, and save it.",
 };
 export const viewport: Viewport = {
   themeColor: "#1d201a",

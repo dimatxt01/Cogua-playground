@@ -5,7 +5,7 @@ import { BottomBar, Button, PastedText } from "./ui";
 
 const count = (n: number) => `${n} ${n === 1 ? "ingredient" : "ingredients"}`;
 
-/** The progress line shows finished steps. It is not a timer. */
+/** The words for each step. done is how much of the progress line is filled. */
 function describe(progress: Progress): {
   doing: string;
   what: string;

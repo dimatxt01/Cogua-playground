@@ -5,12 +5,9 @@ import {
   findMissed,
   findUnclaimedCounts,
   type Problem,
-  type Rule,
 } from "./check";
-import { nameWords } from "./naming";
 import { quantitiesIn } from "./quantities";
-import { findQuote } from "./quote";
-import type { FirstRead, Ingredient, LeftOut, Retry } from "./schema";
+import type { FirstRead } from "./schema";
 
 /** One thing in the AI's answer that failed a check. index points into the answer's own lists. */
 export type Rejected =
@@ -74,70 +71,4 @@ export function nameFor(answer: FirstRead, entry: Rejected): string {
   if (entry.kind === "ingredient") return answer.ingredients[entry.index]!.name;
   if (entry.kind === "leftOut") return answer.leftOut[entry.index]!.name;
   return entry.kind === "servings" ? "servings" : entry.quote;
-}
-
-/** The AI can delete a row only for these. Otherwise it could drop an ingredient to get rid of an error. */
-const MAY_DELETE_ROW = new Set<Rule>(["quote_in_recipe", "quote_names_it", "ruled_out"]);
-
-/** Applies the AI's fixes to the rejected items and leaves every other row alone. */
-export function applyFixes(
-  source: string,
-  answer: FirstRead,
-  asked: Rejected[],
-  fixes: Retry["fixes"],
-): void {
-  const replacements = new Map<number, Ingredient[]>();
-  const settledLeftOut = new Set<number>();
-  const newRows: Ingredient[] = [];
-  const newLeftOut: LeftOut[] = [];
-
-  asked.forEach((entry, i) => {
-    const fix = fixes.find(({ problem }) => problem === i + 1);
-    if (!fix) return;
-
-    if (entry.kind === "servings") {
-      answer.servings = fix.servings;
-    } else if (entry.kind === "ingredient") {
-      // Ignore a fix about some other ingredient, or it would overwrite this one.
-      const row = answer.ingredients[entry.index]!;
-      const rows = fix.ingredients.filter((item) => isSameItem(source, row, item));
-      const leftOut = fix.leftOut.filter((item) => isSameItem(source, row, item));
-      const mayDelete = entry.problems.some(({ rule }) => MAY_DELETE_ROW.has(rule));
-      const deletes = fix.ingredients.length === 0 && mayDelete;
-      if (rows.length > 0 || leftOut.length > 0 || deletes) replacements.set(entry.index, rows);
-      newLeftOut.push(...leftOut);
-    } else {
-      newRows.push(...fix.ingredients);
-      newLeftOut.push(...fix.leftOut);
-      const answered = fix.ingredients.length + fix.leftOut.length > 0;
-      if (entry.kind === "leftOut" && answered) settledLeftOut.add(entry.index);
-    }
-  });
-
-  answer.ingredients = answer.ingredients.flatMap((row, i) => replacements.get(i) ?? [row]);
-  for (const row of newRows) {
-    if (!answer.ingredients.some((item) => isDuplicate(source, item, row))) {
-      answer.ingredients.push(row);
-    }
-  }
-  answer.leftOut = [...answer.leftOut.filter((_, i) => !settledLeftOut.has(i)), ...newLeftOut];
-}
-
-type Quoted = { name: string; quote: string };
-
-function isSameItem(source: string, a: Quoted, b: Quoted): boolean {
-  const wanted = nameWords(a.name);
-  return (
-    quotesOverlap(source, a.quote, b.quote) || nameWords(b.name).some((w) => wanted.includes(w))
-  );
-}
-
-function isDuplicate(source: string, a: Quoted, b: Quoted): boolean {
-  const sameName = nameWords(a.name).join(" ") === nameWords(b.name).join(" ");
-  return sameName && quotesOverlap(source, a.quote, b.quote);
-}
-
-function quotesOverlap(source: string, a: string, b: string): boolean {
-  const [left, right] = [findQuote(source, a), findQuote(source, b)];
-  return left !== null && right !== null && left.start < right.end && right.start < left.end;
 }

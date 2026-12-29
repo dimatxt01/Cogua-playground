@@ -1,7 +1,20 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
 import { type Dispatch, type SetStateAction, useRef, useState } from "react";
-import * as d from "@/intake/draft";
+import {
+  addItem,
+  addMissed,
+  choose,
+  type Draft,
+  dropAlternative,
+  editItem,
+  keepAsWritten,
+  questionsFor,
+  removeItem,
+  setServings,
+  settledItems,
+  skipMissed,
+} from "@/intake/draft";
 import { EditSheet } from "./EditSheet";
 import { HowItWasRead } from "./HowItWasRead";
 import { IngredientRow } from "./IngredientRow";
@@ -10,9 +23,9 @@ import { ServingsRow } from "./ServingsRow";
 import { BottomBar, Button, Chevron, PastedText, Plus, Sheet } from "./ui";
 
 type Props = {
-  draft: d.Draft;
+  draft: Draft;
   isSavedResult: boolean;
-  setDraft: Dispatch<SetStateAction<d.Draft>>;
+  setDraft: Dispatch<SetStateAction<Draft>>;
   onSave: () => void;
   onStartOver: () => void;
 };
@@ -28,20 +41,20 @@ export function ReviewScreen({ draft, isSavedResult, setDraft, onSave, onStartOv
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const questionsRef = useRef<HTMLElement>(null);
 
-  const questions = d.questionsFor(draft);
+  const questions = questionsFor(draft);
   const open = questions.find((question) => question.id === pickedId) ?? questions[0];
   const editing =
     editingId === "new" ? "new" : (draft.items.find((item) => item.id === editingId) ?? null);
   const needsTitle = triedWithoutTitle && !draft.title.trim();
 
   const answers: Answers = {
-    keep: (id) => setDraft((draft) => d.keepAsWritten(draft, id)),
+    keep: (id) => setDraft((draft) => keepAsWritten(draft, id)),
     edit: setEditingId,
-    choose: (id, pick) => setDraft((draft) => d.choose(draft, id, pick)),
-    dropAlternative: (id) => setDraft((draft) => d.dropAlternative(draft, id)),
-    addMissed: (id) => setDraft((draft) => d.addMissed(draft, id)),
-    skipMissed: (id) => setDraft((draft) => d.skipMissed(draft, id)),
-    servings: (servings) => setDraft((draft) => d.setServings(draft, servings)),
+    choose: (id, pick) => setDraft((draft) => choose(draft, id, pick)),
+    dropAlternative: (id) => setDraft((draft) => dropAlternative(draft, id)),
+    addMissed: (id) => setDraft((draft) => addMissed(draft, id)),
+    skipMissed: (id) => setDraft((draft) => skipMissed(draft, id)),
+    servings: (servings) => setDraft((draft) => setServings(draft, servings)),
   };
 
   function save() {
@@ -159,16 +172,16 @@ export function ReviewScreen({ draft, isSavedResult, setDraft, onSave, onStartOv
         onClose={() => setEditingId(null)}
         onSave={(fields) => {
           setDraft((draft) =>
-            editing === "new" ? d.addItem(draft, fields) : d.editItem(draft, editingId!, fields),
+            editing === "new" ? addItem(draft, fields) : editItem(draft, editingId!, fields),
           );
           setEditingId(null);
         }}
         onRemove={() => {
-          setDraft((draft) => d.removeItem(draft, editingId!));
+          setDraft((draft) => removeItem(draft, editingId!));
           setEditingId(null);
         }}
         onSwap={() => {
-          setDraft((draft) => d.choose(draft, editingId!, "alternative"));
+          setDraft((draft) => choose(draft, editingId!, "alternative"));
           setEditingId(null);
         }}
       />
@@ -188,9 +201,9 @@ function statusLine(left: number): string {
 }
 
 /** The ingredients that need nothing more, folded up. */
-function SettledItems({ draft, onEdit }: { draft: d.Draft; onEdit: (id: string) => void }) {
+function SettledItems({ draft, onEdit }: { draft: Draft; onEdit: (id: string) => void }) {
   const [isOpen, setIsOpen] = useState(draft.items.length === 0);
-  const settled = d.settledItems(draft);
+  const settled = settledItems(draft);
 
   let title = `${settled.length} ${settled.length === 1 ? "ingredient" : "ingredients"}`;
   if (settled.length === 0) title = "No ingredients yet";
@@ -232,7 +245,7 @@ function SettledItems({ draft, onEdit }: { draft: d.Draft; onEdit: (id: string) 
   );
 }
 
-function LeftOut({ leftOut }: { leftOut: d.Draft["leftOut"] }) {
+function LeftOut({ leftOut }: { leftOut: Draft["leftOut"] }) {
   return (
     <details className="group border-t border-line">
       <summary className={`${ROW} list-none [&::-webkit-details-marker]:hidden`}>

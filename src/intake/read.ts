@@ -2,7 +2,7 @@ import type { ReadErrorCode } from "@/reader/errors";
 import type { Progress, ReadResult } from "@/reader/run";
 import { KEY_HEADER, type ReadEvent } from "./protocol";
 
-export type ReadOutcome =
+type ReadOutcome =
   { ok: true; result: ReadResult } | { ok: false; code: ReadErrorCode | "offline" };
 
 type Options = {
@@ -14,7 +14,7 @@ type Options = {
 };
 
 /** Calls /api/read and passes on its progress. Only throws when cancelled. */
-export async function readRecipeText({
+export async function requestRead({
   text,
   planted,
   ownKey,

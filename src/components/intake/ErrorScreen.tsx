@@ -2,9 +2,9 @@
 import type { ReadErrorCode } from "@/reader/errors";
 import { BottomBar, Button, PastedText } from "./ui";
 
-export type Problem = ReadErrorCode | "offline" | "not_a_recipe";
+export type ErrorReason = ReadErrorCode | "offline" | "not_a_recipe";
 
-const COPY: Record<Problem, { title: string; body: string; main: "retry" | "edit" | "key" }> = {
+const COPY: Record<ErrorReason, { title: string; body: string; main: "retry" | "edit" | "key" }> = {
   not_a_recipe: {
     title: "We couldn’t find a recipe in that",
     body: "Check that the ingredients made it into the paste, then try again.",
@@ -60,7 +60,7 @@ const COPY: Record<Problem, { title: string; body: string; main: "retry" | "edit
 const LABEL = { retry: "Try again", edit: "Edit the text", key: "Use my own key" };
 
 type Props = {
-  problem: Problem;
+  reason: ErrorReason;
   text: string;
   hasSavedResult: boolean;
   onRetry: () => void;
@@ -71,7 +71,7 @@ type Props = {
 };
 
 export function ErrorScreen({
-  problem,
+  reason,
   text,
   hasSavedResult,
   onRetry,
@@ -80,7 +80,7 @@ export function ErrorScreen({
   onSavedResult,
   onByHand,
 }: Props) {
-  const { title, body, main } = COPY[problem];
+  const { title, body, main } = COPY[reason];
   const act = { retry: onRetry, edit: onEdit, key: onKey };
   return (
     <>

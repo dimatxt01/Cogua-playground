@@ -4,13 +4,13 @@ import Image from "next/image";
 import { type SetStateAction, useEffect, useRef, useState } from "react";
 import stillLife from "@/images/still-life.webp";
 import { blankDraft, type Draft, fromResult } from "@/intake/draft";
-import { readRecipeText } from "@/intake/read";
+import { requestRead } from "@/intake/read";
 import { loadKey, saveKey, saveRecipe, type SavedRecipe } from "@/intake/storage";
 import type { Progress, ReadResult } from "@/reader/run";
 import { SAMPLES } from "@/samples/recipes";
 import savedResults from "@/samples/saved.json";
 import { AddScreen } from "./AddScreen";
-import { ErrorScreen, type Problem } from "./ErrorScreen";
+import { type ErrorReason, ErrorScreen } from "./ErrorScreen";
 import { KeySheet } from "./KeySheet";
 import { PasteScreen } from "./PasteScreen";
 import { ReadingScreen } from "./ReadingScreen";
@@ -21,7 +21,7 @@ type Screen =
   | { name: "add" }
   | { name: "paste" }
   | { name: "reading"; progress: Progress }
-  | { name: "error"; problem: Problem }
+  | { name: "error"; reason: ErrorReason }
   | { name: "review"; draft: Draft; isSavedResult: boolean }
   | { name: "saved"; recipe: SavedRecipe; outcome: SaveOutcome | null };
 
@@ -57,7 +57,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
     setText(recipe);
     setScreen({ name: "reading", progress: { step: "reading" } });
     try {
-      const outcome = await readRecipeText({
+      const outcome = await requestRead({
         text: recipe,
         planted,
         ownKey: key,
@@ -65,9 +65,9 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
         onProgress: (progress) => setScreen({ name: "reading", progress }),
       });
       if (controller.signal.aborted) return;
-      if (!outcome.ok) setScreen({ name: "error", problem: outcome.code });
+      if (!outcome.ok) setScreen({ name: "error", reason: outcome.code });
       else if (outcome.result.status === "not_a_recipe")
-        setScreen({ name: "error", problem: "not_a_recipe" });
+        setScreen({ name: "error", reason: "not_a_recipe" });
       else
         setScreen({
           name: "review",
@@ -77,11 +77,11 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
     } catch (error) {
       if (controller.signal.aborted) return; // Cancelled, so the paste screen is already showing.
       console.error(error);
-      setScreen({ name: "error", problem: "down" });
+      setScreen({ name: "error", reason: "down" });
     }
   }
 
-  function edit() {
+  function showPasteScreen() {
     request.current?.abort();
     setScreen({ name: "paste" });
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -95,7 +95,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
   async function paste() {
     // This has to run first. Browsers only allow it right after a tap.
     const copied = navigator.clipboard?.readText?.().catch(() => "");
-    edit();
+    showPasteScreen();
     const found = await copied;
     if (found?.trim()) setText((typed) => (typed.trim() ? typed : found));
   }
@@ -141,7 +141,7 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
               hasOwnKey={ownKey !== null}
               showPlantedDemo={showPlantedDemo}
               onPaste={paste}
-              onContinue={edit}
+              onContinue={showPasteScreen}
               onSample={(sample) => {
                 setText(sample);
                 setScreen({ name: "paste" });
@@ -162,15 +162,15 @@ export function Intake({ showPlantedDemo }: { showPlantedDemo: boolean }) {
             />
           )}
           {screen.name === "reading" && (
-            <ReadingScreen text={text} progress={screen.progress} onCancel={edit} />
+            <ReadingScreen text={text} progress={screen.progress} onCancel={showPasteScreen} />
           )}
           {screen.name === "error" && (
             <ErrorScreen
-              problem={screen.problem}
+              reason={screen.reason}
               text={text}
               hasSavedResult={savedResult !== null}
               onRetry={() => read(text, lastPlanted.current)}
-              onEdit={edit}
+              onEdit={showPasteScreen}
               onKey={() => setKeyOpen(true)}
               onSavedResult={() =>
                 savedResult &&

@@ -1,6 +1,6 @@
 import { keyWords, mentions, nameWords, singular } from "./naming";
 import { quantitiesIn, type Quantity, sameAmount } from "./quantities";
-import { findQuote } from "./quote";
+import { cover, findQuote } from "./quote";
 
 /** Finds amounts in the recipe that no ingredient accounts for. */
 
@@ -9,11 +9,17 @@ const MAX_PHRASE = 80;
 /** What follows a bare number that is not counting an ingredient. */
 const COUNTS_SOMETHING_ELSE = new RegExp(
   String.raw`^\s*(?:${[
+    // "350°F", "180 degrees", "180 C"
     String.raw`°|degrees?\b|[fc]\b`,
+    // "1 hr", "20 minutes", "30 sec", "2 days"
     String.raw`h(?:ou)?rs?\b|min(?:ute)?s?\b|sec(?:ond)?s?\b|days?\b`,
+    // "9 inch", "20 cm"
     String.raw`in(?:ch(?:es)?)?\b|cm\b`,
+    // "50%", '9"', "step 1.", or nothing after it
     String.raw`["%\-–—.,;:!?)]|$`,
+    // "2 to 3", "9 x 13", "2 at a time", "2 more", "2 if you like it hot", "2 of the eggs"
     String.raw`to\b|x\b|(?:at a )?times?\b|more\b|for\b|if\b|(?:of )?the\b`,
+    // "4 people"
     String.raw`people\b|servings?\b|portions?\b`,
   ].join("|")})`,
   "i",
@@ -22,16 +28,16 @@ const COUNTS_SOMETHING_ELSE = new RegExp(
 const AFTER_A_YIELD_OR_STEP =
   /\b(?:serves|feeds|makes|yields?|step|gas mark)\s+(?:about\s+|around\s+)?(?:\d+\s*(?:-|–|—|to)\s*)?$/i;
 
-type Phrase = { quantity: Quantity; text: string };
+/** For "2 cups flour", text is all of it and afterAmount is "flour". */
+type Phrase = { quantity: Quantity; text: string; afterAmount: string };
 
 /** Amounts with a unit that no ingredient quoted, like a skipped "1 tsp vanilla". */
 export function findMissed(source: string, quotes: string[], names: string[]): string[] {
   const quoted = quotes.map((quote) => ({ quote, quantities: quantitiesIn(quote) }));
 
   // A step often repeats an ingredient, as in "add the 2 cups flour". That one was not missed.
-  const isRepeat = ({ quantity, text }: Phrase) => {
-    const afterAmount = keyWords(text.slice(quantity.end - quantity.start)).map(singular);
-    const said = `${afterAmount.join(" ")} `;
+  const isRepeat = ({ quantity, afterAmount }: Phrase) => {
+    const said = `${keyWords(afterAmount).map(singular).join(" ")} `;
     const isSame = (other: Quantity) =>
       other.unit === quantity.unit && sameAmount(other.value, quantity.value);
     return names.some(
@@ -60,14 +66,12 @@ export function findUnclaimedCounts(source: string, quotes: string[]): string[] 
     .map((phrase) => phrase.text);
 }
 
-/** Replaces each quote with line breaks, so what is left keeps its position. */
+/** Replaces each quote with line breaks, because phrasesIn stops at those. */
 function blankOut(source: string, quotes: string[]): string {
   let rest = source;
   for (const quote of quotes) {
     const span = findQuote(rest, quote);
-    if (!span) continue;
-    const blank = "\n".repeat(span.end - span.start);
-    rest = rest.slice(0, span.start) + blank + rest.slice(span.end);
+    if (span) rest = cover(rest, span, "\n");
   }
   return rest;
 }
@@ -82,9 +86,14 @@ function phrasesIn(text: string): Phrase[] {
     const bodyStart = quantity.end + packageSize(text, quantity).length;
     const next = quantities.find(({ start }) => start >= bodyStart);
     const stop = Math.min(next?.start ?? text.length, bodyStart + MAX_PHRASE);
+    // Up to punctuation, but not the dot in "1.5".
     const body = /^(?:[^,;.!?()\n]|\.(?=\S))*/.exec(text.slice(bodyStart, stop))![0];
     reached = bodyStart + body.length;
-    phrases.push({ quantity, text: text.slice(quantity.start, reached).trim() });
+    phrases.push({
+      quantity,
+      text: text.slice(quantity.start, reached).trim(),
+      afterAmount: text.slice(quantity.end, reached),
+    });
   }
   return phrases;
 }

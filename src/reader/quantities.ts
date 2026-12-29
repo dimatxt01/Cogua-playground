@@ -31,17 +31,27 @@ const WORDS: Record<string, number> = {
   dozen: 12,
 };
 
+/** One line per way of writing a number. Longer forms come first, so "1 1/2" isn't read as 1. */
 const NUMBER = [
+  // "1 and a half", "two and a half"
   String.raw`(?<andHalf>(?:\d+|\b(?:one|two|three|four|five|six))[ \t]+and[ \t]+a[ \t]+half)\b`,
+  // "1 1/2", "1-1/2", "1 and 1/2"
   String.raw`(?<mixed>\d+(?:[ \t]+and[ \t]+|[ \t]+|-)\d+[\/⁄]\d+)`,
+  // "1/2"
   String.raw`(?<fraction>\d+[\/⁄]\d+)`,
+  // "½", "1½", "1 ½"
   String.raw`(?<vulgar>(?:\d+(?:[ \t]+and[ \t]+|[ \t]|-)?)?[¼½¾⅓⅔⅛⅜⅝⅞])`,
+  // "1,000", "1,000.5"
   String.raw`(?<thousands>\d{1,3}(?:,\d{3})+(?:\.\d+)?)`,
+  // "2", "1.5", "1,5", ".5"
   String.raw`(?<decimal>\d+(?:\.\d+|,\d{1,2}(?!\d))?|\.\d+)`,
+  // "half a", "half of an", "a half"
   String.raw`\b(?<half>half\s+(?:of\s+)?an?|a\s+half)\b`,
+  // "a", "two", "dozen"
   String.raw`\b(?<word>${Object.keys(WORDS).join("|")})\b`,
 ].join("|");
 const QUANTITY = new RegExp(String.raw`(?:${NUMBER})(?:\s*(?<unit>${UNIT_PATTERN})\b)?`, "gi");
+/** What sits between the numbers in "2-3" and "2 to 3". */
 const RANGE_GAP = /^\s*(?:-|–|—|to)\s*$/;
 const BARE_MEASURE = /\b(?:pinch|dash|handful|bunch|sprig)\b/gi;
 
@@ -51,7 +61,7 @@ function divide(text: string): number {
 }
 
 function valueOf(groups: Record<string, string | undefined>): number {
-  const { andHalf, mixed, fraction, vulgar, thousands, decimal, word } = groups;
+  const { andHalf, mixed, fraction, vulgar, thousands, decimal, half, word } = groups;
   if (andHalf) {
     const whole = andHalf.split(/\s/)[0]!.toLowerCase();
     return (WORDS[whole] ?? Number(whole)) + 1 / 2;
@@ -61,8 +71,8 @@ function valueOf(groups: Record<string, string | undefined>): number {
   if (vulgar) return (Number.parseInt(vulgar, 10) || 0) + VULGAR[vulgar.at(-1)!]!;
   if (thousands) return Number(thousands.replaceAll(",", ""));
   if (decimal) return Number(decimal.replace(",", "."));
-  if (word) return WORDS[word.toLowerCase()]!;
-  return 1 / 2;
+  if (half) return 1 / 2;
+  return WORDS[word!.toLowerCase()]!;
 }
 
 /** Finds every number in the text, with the unit right after it if there is one. */

@@ -13,8 +13,8 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { askClaude } from "../src/reader/claude";
 import { knownModels } from "../src/reader/cost";
-import { askClaude } from "../src/reader/extract";
 import { modelFromEnv } from "../src/reader/model";
 import { PROMPT_VERSION } from "../src/reader/prompt";
 import { readRecipe } from "../src/reader/run";

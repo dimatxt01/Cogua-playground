@@ -1,9 +1,10 @@
 import { isRuledOut, keyWords, mentions, words } from "./naming";
 import { quantitiesIn, type Quantity, sameAmount } from "./quantities";
-import { findQuote } from "./quote";
-import type { Ingredient, LeftOut, Servings } from "./schema";
+import { cover, findQuote } from "./quote";
+import type { Ingredient, LeftOut, Measure, Servings } from "./schema";
 import { toUnit, type Unit, UNITS } from "./units";
 
+// Part of the checker too, in a file of its own because of its size.
 export { findMissed, findUnclaimedCounts } from "./missed";
 
 export type Rule =
@@ -32,10 +33,13 @@ export type Problem = { rule: Rule; who: "ai" | "person"; message: string };
 
 const forAi = (rule: Rule, message: string): Problem => ({ rule, who: "ai", message });
 
+/** "salt to taste", "parsley for garnish" */
 const NO_AMOUNT_NEEDED =
   /\b(?:to taste|as needed|as desired|optional|for (?:serving|garnish|greasing|frying|dusting))\b/i;
+/** "or 2 tsp dried", "(2 if you like it hot)", "4-5" */
 const OFFERS_A_CHOICE =
   /\b(?:or|if|instead|sub|substitute|swap|alternatively|up to)\b|\d\s*(?:-|–|—|to)\s*\d/i;
+/** "no walnuts", "i cut the cream", "the original had butter" */
 const SAYS_LEFT_OUT =
   /\b(?:not|no|never|don'?t|without|skip\w*|omit\w*|cut|remov\w*|drop\w*|left|leave|instead|used to|original(?:ly)?)\b/i;
 const FEEDS_PEOPLE = /\b(?:serv(?:es?|ings?)|feeds|people|persons|portions?)\b/i;
@@ -67,80 +71,78 @@ export function checkIngredient(source: string, item: Ingredient): Problem[] {
   return problems;
 }
 
-type Measured = { name: string; amount: number | null; unit: string | null };
-
 /** sharedUnit is the main item's unit, for alternatives like "1 tbsp (2 if you like it hot)". */
 function checkAmountAndUnit(
-  { amount, unit: givenUnit }: Measured,
+  { amount, unit: givenUnit }: Measure,
   quote: string,
-  label: string,
+  label: "The" | "The alternative",
   sharedUnit: string | null = null,
 ): Problem[] {
   const written = quantitiesIn(quote);
   const unit = givenUnit === null ? null : toUnit(givenUnit);
-  const unitIsMadeUp = givenUnit !== null && unit === null;
 
   const problems: Problem[] = [];
-  const add = (rule: Rule, message: string) => problems.push(forAi(rule, `${label} ${message}`));
-
-  if (unitIsMadeUp) {
-    const units = UNITS.join(", ");
-    add(
-      "unit_is_real",
-      `unit "${givenUnit}" is not a real unit. Use one of: ${units}, or null when the item is just counted.`,
-    );
+  if (givenUnit !== null && unit === null) {
+    const message = `unit "${givenUnit}" is not a real unit. Use one of: ${UNITS.join(", ")}, or null when the item is just counted.`;
+    problems.push(forAi("unit_is_real", message));
   }
+  problems.push(...checkAmount(amount, quote, written));
+  // The unit has to be the one next to the amount, so both have to be real first.
+  if (problems.length === 0 && amount !== null) {
+    problems.push(...checkUnit({ amount, unit, sharedUnit }, quote, written));
+  }
+  return problems.map((problem) => ({ ...problem, message: `${label} ${problem.message}` }));
+}
+
+function checkAmount(amount: number | null, quote: string, written: Quantity[]): Problem[] {
   if (amount === null) {
-    if (written.length > 0) {
-      add("amount_in_quote", `amount is empty, but the quote "${quote}" has a number in it.`);
-    }
-    return problems;
+    if (written.length === 0) return [];
+    const message = `amount is empty, but the quote "${quote}" has a number in it.`;
+    return [forAi("amount_in_quote", message)];
   }
   if (!Number.isFinite(amount) || amount <= 0) {
-    add("amount_is_number", "amount must be a number above zero, or null if none is written.");
-    return problems;
+    const message = "amount must be a number above zero, or null if none is written.";
+    return [forAi("amount_is_number", message)];
   }
-  const matching = written.filter((quantity) => sameAmount(quantity.value, amount));
-  if (matching.length === 0) {
-    add("amount_in_quote", `amount ${amount} is not written in the quote "${quote}".`);
-    return problems;
-  }
-  if (unitIsMadeUp) return problems;
+  if (written.some((quantity) => sameAmount(quantity.value, amount))) return [];
+  return [forAi("amount_in_quote", `amount ${amount} is not written in the quote "${quote}".`)];
+}
 
+function checkUnit(
+  { amount, unit, sharedUnit }: { amount: number; unit: Unit | null; sharedUnit: string | null },
+  quote: string,
+  written: Quantity[],
+): Problem[] {
   // "half a box (8oz)" has to come back as 8 oz, because you can't shop for half a box.
   const exact = written.find((quantity) => quantity.unit && EXACT_UNITS.has(quantity.unit));
   if (exact && unit && CONTAINERS.has(unit) && !Number.isInteger(amount)) {
-    add(
-      "exact_amount_given",
-      `amount should be the exact one in the quote, ${exact.value} ${exact.unit}. Put "${amount} ${unit}" in the note as the recipe words it.`,
-    );
-    return problems;
+    const message = `amount should be the exact one in the quote, ${exact.value} ${exact.unit}. Put "${amount} ${unit}" in the note as the recipe words it.`;
+    return [forAi("exact_amount_given", message)];
   }
 
-  const unitFits = (quantity: Quantity) =>
-    quantity.unit === unit ||
-    (quantity.unit === null && (unit === sharedUnit || isUnitOnItsOwn(quote, written, unit)));
-  if (!matching.some(unitFits)) {
-    const shown = unit ? `"${unit}"` : "is empty, which";
-    const next = matching.find((quantity) => quantity.unit)?.unit;
-    const hint = next ? ` Next to ${amount} it says "${next}".` : "";
-    add("unit_matches", `unit ${shown} does not match the quote "${quote}".${hint}`);
-  }
-  return problems;
+  const matching = written.filter((quantity) => sameAmount(quantity.value, amount));
+  const fits = (quantity: Quantity) => {
+    if (quantity.unit !== null) return quantity.unit === unit;
+    return unit === sharedUnit || isUnitOnItsOwn(quote, written, unit);
+  };
+  if (matching.some(fits)) return [];
+  const nextToIt = matching.find((quantity) => quantity.unit)?.unit;
+  const hint = nextToIt ? ` Next to ${amount} it says "${nextToIt}".` : "";
+  const message = unit
+    ? `unit "${unit}" does not match the quote "${quote}".${hint}`
+    : `unit is empty, but the quote "${quote}" has one.${hint}`;
+  return [forAi("unit_matches", message)];
 }
 
 /** In "1 (15 oz) can", "can" stands on its own but "oz" belongs to the 15. */
 function isUnitOnItsOwn(quote: string, written: Quantity[], unit: Unit | null): boolean {
   if (unit === null) return true;
-  let rest = quote;
-  for (const { start, end } of written) {
-    rest = rest.slice(0, start) + "|".repeat(end - start) + rest.slice(end);
-  }
+  const rest = written.reduce((text, quantity) => cover(text, quantity, "|"), quote);
   if (unit === "fl oz") return /fl\.?\s*oz/i.test(rest);
   return words(rest).some((word) => toUnit(word) === unit);
 }
 
-function checkAlternative(source: string, item: Ingredient, alternative: Measured): Problem[] {
+function checkAlternative(source: string, item: Ingredient, alternative: Measure): Problem[] {
   const { name, unit, quote } = item;
   if (isRuledOut(source, alternative.name, quote)) {
     const message = `The recipe says not to use "${alternative.name}", so it is not an alternative.`;
@@ -184,6 +186,7 @@ export function checkLeftOut(source: string, { name, quote }: LeftOut): Problem[
 
   // With an amount next to it, it is probably a real ingredient, so a stray "no" is not enough.
   const hasAmount = quantitiesIn(quote).length > 0;
+  // The quote and what follows it, up to the next comma or full stop.
   const clause = quote + /^[^.!?\n,]*/.exec(source.slice(span.end))![0];
   if (!hasAmount && SAYS_LEFT_OUT.test(clause)) return [];
 

@@ -5,7 +5,7 @@ import { findQuote } from "./quote";
 const FILLER = new Set(["of", "the", "and", "or", "a", "an", "fresh", "large", "small", "medium"]);
 
 const NEGATION = /\b(?:not|no|without)\b/i;
-/** "NOT soda", "without walnuts". Captures what comes after. */
+/** "NOT soda", "without walnuts". Captures "soda" and "walnuts". */
 const NEGATED = /\b(?:not|no|without|skip|omit)[ \t]+([\p{L}'\- \t]+)/giu;
 /** In "no soda this time" the ingredient is only "soda". */
 const AFTER_THE_NAME =
@@ -48,11 +48,12 @@ export function mentions(text: string, name: string): boolean {
 
 /** True when the recipe brings this ingredient up only to rule it out. */
 export function isRuledOut(source: string, name: string, quote: string): boolean {
-  const sentence = restOfSentence(source, quote);
+  const sentence = quoteToSentenceEnd(source, quote);
   return saysNoTo(sentence, name) || isRemovedAfterwards(sentence, name);
 }
 
-function restOfSentence(source: string, quote: string): string {
+/** "heavy cream" gives "heavy cream but i cut it". */
+function quoteToSentenceEnd(source: string, quote: string): string {
   const span = findQuote(source, quote);
   if (!span || /[.!?\n]\s*$/.test(quote)) return quote;
   return quote + /^[^.!?\n]*/.exec(source.slice(span.end))![0];

@@ -1,4 +1,4 @@
-export type Sample = { id: string; label: string; text: string };
+type Sample = { id: string; label: string; text: string };
 
 /** The three recipes from the brief. A test checks they match evals/recipes. */
 export const SAMPLES: Sample[] = [

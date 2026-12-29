@@ -21,19 +21,15 @@ export function formatAmount(value: number): string {
   return fraction ? `${whole || ""}${fraction}` : String(Number(value.toFixed(2)));
 }
 
-export function formatMeasure({
-  amount,
-  unit,
-}: {
-  amount: number | null;
-  unit: string | null;
-}): string {
+type Amount = { amount: number | null; unit: string | null };
+
+export function formatMeasure({ amount, unit }: Amount): string {
   if (amount === null) return "";
   return unit ? `${formatAmount(amount)} ${unitLabel(unit, amount)}` : formatAmount(amount);
 }
 
 /** "3 cloves garlic", or just "salt" when there is no amount. */
-export function formatItem(item: { name: string; amount: number | null; unit: string | null }) {
+export function formatItem(item: Amount & { name: string }): string {
   return [formatMeasure(item), item.name].filter(Boolean).join(" ");
 }
 
@@ -57,17 +53,22 @@ function stepSize(unit: Unit | null, amount: number): number {
   return IN_QUARTERS.has(unit) ? 0.25 : 1;
 }
 
+/** Computers store 1/3 slightly off. This makes sure a step never lands on the amount it started from. */
+const TINY = 1e-6;
+
 /** The next round amount up or down. Never goes to zero. */
 export function stepAmount(amount: number | null, unit: string | null, by: 1 | -1): number | null {
   if (amount === null && by < 0) return null;
   const from = amount ?? 0;
-  const size = stepSize(unit === null ? null : toUnit(unit), from + by * 1e-6);
-  const next =
-    (by > 0 ? Math.floor((from + 1e-6) / size) + 1 : Math.ceil((from - 1e-6) / size) - 1) * size;
-  return next > 0 ? next : amount;
+  const size = stepSize(unit === null ? null : toUnit(unit), from + by * TINY);
+  const steps = by > 0 ? Math.floor((from + TINY) / size) + 1 : Math.ceil((from - TINY) / size) - 1;
+  return steps > 0 ? steps * size : amount;
 }
 
 export const formatServings = ({ min, max }: { min: number; max: number }) =>
   min === max ? `${min}` : `${min}–${max}`;
+
+/** "makes about 12 pancakes" gives "about 12 pancakes". */
+export const withoutMakes = (makes: string) => makes.replace(/^makes\s+/i, "");
 
 export const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

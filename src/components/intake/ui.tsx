@@ -100,7 +100,7 @@ const icon = (path: ReactNode) =>
 export const Check = icon(<path d="m4 10.5 4 4 8-9" />);
 export const Chevron = icon(<path d="m4 7.5 6 6 6-6" />);
 export const Plus = icon(<path d="M10 3.5v13M3.5 10h13" />);
-export const Minus = icon(<path d="M3.5 10h13" />);
+const Minus = icon(<path d="M3.5 10h13" />);
 export const Key = icon(
   <>
     <circle cx="6.5" cy="13.5" r="3" />

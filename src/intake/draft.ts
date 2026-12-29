@@ -1,12 +1,11 @@
 import { checkIngredient, type Rule } from "@/reader/check";
 import { quantitiesIn } from "@/reader/quantities";
 import { findQuote } from "@/reader/quote";
-import type { LeftOut } from "@/reader/schema";
-import type { ReadResult, RunLog } from "@/reader/run";
+import type { ReadResult, Row, RunLog } from "@/reader/run";
+import type { LeftOut, Measure } from "@/reader/schema";
 
 /** The recipe while someone reviews it. Every function here returns a new draft. */
 
-export type Measure = { name: string; amount: number | null; unit: string | null };
 export type Item = Measure & {
   id: string;
   note: string | null;
@@ -42,31 +41,36 @@ export function fromResult(source: string, result: ReadResult): Draft {
     servings: result.servings && { min: result.servings.min, max: result.servings.max },
     servingsAnswered: result.servings !== null,
     makes: result.makes,
-    items: result.ingredients.map((row) => {
-      const { id, name, amount, unit, note, alternative, why } = row;
-      const ask = row.state === "ok" ? null : why === "amount_is_vague" ? "amount" : "confirm";
-      // If the row passes without its second option, that option is what we doubt.
-      const about =
-        alternative && checkIngredient(source, { ...row, alternative: null }).length === 0
-          ? "alternative"
-          : "item";
-      return {
-        id,
-        name,
-        amount,
-        unit,
-        note,
-        alternative,
-        ask,
-        quote: findQuote(source, row.quote) ? row.quote : null,
-        doubt: ask === "confirm" ? { rule: why as Rule, about } : null,
-        choiceOpen: alternative !== null,
-      };
-    }),
+    items: result.ingredients.map((row) => toItem(source, row)),
     missed: result.missed,
     leftOut: result.leftOut,
     run: result.run,
   };
+}
+
+function toItem(source: string, row: Row): Item {
+  const { id, name, amount, unit, note, alternative, why } = row;
+  const isVague = why === "amount_is_vague";
+  const doubt = why && !isVague ? { rule: why, about: doubtfulPart(source, row) } : null;
+  return {
+    id,
+    name,
+    amount,
+    unit,
+    note,
+    alternative,
+    quote: findQuote(source, row.quote) ? row.quote : null,
+    ask: isVague ? "amount" : doubt && "confirm",
+    doubt,
+    choiceOpen: alternative !== null,
+  };
+}
+
+/** If the row passes without its second option, that option is the doubtful part. */
+function doubtfulPart(source: string, row: Row): "item" | "alternative" {
+  if (!row.alternative) return "item";
+  const withoutOption = checkIngredient(source, { ...row, alternative: null });
+  return withoutOption.length === 0 ? "alternative" : "item";
 }
 
 export const blankDraft = (source: string): Draft => ({
@@ -102,7 +106,7 @@ export function questionsFor(draft: Draft): Question[] {
 export const settledItems = (draft: Draft) =>
   draft.items.filter((item) => !item.ask && !item.choiceOpen);
 
-const patch = (draft: Draft, id: string, change: (item: Item) => Item): Draft => ({
+const changeItem = (draft: Draft, id: string, change: (item: Item) => Item): Draft => ({
   ...draft,
   items: draft.items.map((item) => (item.id === id ? change(item) : item)),
 });
@@ -118,7 +122,7 @@ export function vagueWord(item: Item): string | null {
 }
 
 export const keepAsWritten = (draft: Draft, id: string) =>
-  patch(draft, id, (item) => ({
+  changeItem(draft, id, (item) => ({
     ...item,
     note: item.ask === "amount" ? vagueWord(item) : item.note,
     ask: null,
@@ -126,14 +130,14 @@ export const keepAsWritten = (draft: Draft, id: string) =>
   }));
 
 export const choose = (draft: Draft, id: string, pick: "original" | "alternative") =>
-  patch(draft, id, (item) => {
+  changeItem(draft, id, (item) => {
     if (pick === "original" || !item.alternative) return { ...item, choiceOpen: false };
     const { name, amount, unit } = item;
     return { ...item, ...item.alternative, alternative: { name, amount, unit }, choiceOpen: false };
   });
 
 export const dropAlternative = (draft: Draft, id: string) =>
-  patch(draft, id, (item) => ({
+  changeItem(draft, id, (item) => ({
     ...item,
     alternative: null,
     ask: null,
@@ -151,7 +155,7 @@ export const editItem = (
   draft: Draft,
   id: string,
   change: Pick<Item, "name" | "amount" | "unit" | "note">,
-) => patch(draft, id, (item) => ({ ...item, ...change, ask: null, doubt: null }));
+) => changeItem(draft, id, (item) => ({ ...item, ...change, ask: null, doubt: null }));
 
 export const removeItem = (draft: Draft, id: string): Draft => ({
   ...draft,
